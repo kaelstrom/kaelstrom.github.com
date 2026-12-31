@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="en-us">
+
+<head>
+  <meta charset="utf-8">
+  <link rel="preload" href="/fonts/roboto-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/roboto-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pt-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+  
+  
+  <title>Tactical Waypoint Generator | Kyle Johnsen</title>
+  <meta name="description" content="A grid of waypoints scans nearby obstacles to estimate how much cover each position offers.">
+  <meta property="og:title" content="Tactical Waypoint Generator | Kyle Johnsen">
+  <meta property="og:description" content="A grid of waypoints scans nearby obstacles to estimate how much cover each position offers.">
+  <meta property="og:url" content="https://kaelstrom.com/blog/tactical-waypoint-generator/">
+  <meta property="og:type" content="article">
+  
+  <meta name="twitter:card" content="summary">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="alternate" type="application/atom+xml" title="Atom feed" href="/atom.xml">
+  <link rel="alternate" type="application/rss+xml" title="RSS feed" href="/rss.xml">
+  <link rel="canonical" href="https://kaelstrom.com/blog/tactical-waypoint-generator/">
+
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a rel="home" href="/">Kyle Johnsen</a>
+      <p>Programming and Games</p>
+    </div>
+  </header>
+
+  <nav class="menu" aria-label="Main">
+    <div class="wrap">
+      <a href="/" aria-current="location">Blog</a>
+      <a href="/about/">About</a>
+      <a class="mobile-search" href="/search/">Search</a>
+    </div>
+  </nav>
+
+  <div class="wrap columns">
+    <main id="main">
+      
+        
+        
+
+<article class="card">
+  <h1>Tactical Waypoint Generator</h1>
+  <p class="meta">
+    
+    <time datetime="2012-04-15T02:59:11Z">April 14, 2012</time>
+     &middot; Updated <time datetime="2012-04-16T15:45:10Z">April 16, 2012</time>
+    
+  </p>
+  
+  <div class="prose">
+    
+      <p>How much cover does a position offer? The generator lays out a grid of waypoints, removes the ones inside obstacles and scans in 36 directions from each remaining point.</p>
+<!-- more -->
+<p>The original Java applet is reproduced here in JavaScript. A red line means the scan hit an obstacle; blue means it missed. The brighter the green, the more directions had cover.</p>
+<div>
+<canvas id="waypoints" width="800" height="800" aria-label="A grid of waypoints scanning for cover around black obstacles"></canvas>
+<button id="toggle-waypoints" hidden>Pause</button>
+<button id="reset-waypoints" hidden>New layout</button>
+</div>
+<script type="module" src="/js/waypoints.js"></script>
+<h2>Original Java source</h2>
+<h3>GameFrame.java</h3>
+<pre><code class="language-java"><span class="hljs-keyword">package</span> waypointgen;
+
+<span class="hljs-keyword">import</span> java.awt.BorderLayout;
+<span class="hljs-keyword">import</span> java.awt.Graphics;
+<span class="hljs-keyword">import</span> java.awt.event.ActionEvent;
+<span class="hljs-keyword">import</span> java.awt.event.ActionListener;
+
+<span class="hljs-keyword">import</span> javax.swing.JApplet;
+<span class="hljs-keyword">import</span> javax.swing.Timer;
+
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">GameFrame</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JApplet</span> <span class="hljs-keyword">implements</span> <span class="hljs-title class_">ActionListener</span> {
+	<span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">final</span> <span class="hljs-type">long</span> <span class="hljs-variable">serialVersionUID</span> <span class="hljs-operator">=</span> <span class="hljs-number">4537642510837391731L</span>;
+	<span class="hljs-keyword">private</span> Game game;
+	<span class="hljs-keyword">private</span> View view;
+	<span class="hljs-keyword">private</span> Timer timer;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> speed;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> pause;
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">init</span><span class="hljs-params">()</span> {
+		game = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Game</span>(<span class="hljs-number">800</span>,<span class="hljs-number">800</span>,<span class="hljs-number">40</span>,<span class="hljs-number">10</span>,<span class="hljs-number">400</span>);
+		view = <span class="hljs-keyword">new</span> <span class="hljs-title class_">View</span>(game);
+		speed = <span class="hljs-number">10</span>;
+		pause = <span class="hljs-number">0</span>;
+        getContentPane().add(BorderLayout.CENTER,view);
+        <span class="hljs-comment">//pack();</span>
+        <span class="hljs-comment">//Dimension screen=Toolkit.getDefaultToolkit().getScreenSize();</span>
+        <span class="hljs-comment">//this.setLocation((int)(screen.getWidth()*1/8),(int)(screen.getHeight()*1/8));</span>
+        <span class="hljs-comment">//this.setVisible(true);</span>
+        <span class="hljs-comment">//this.setResizable(false);</span>
+        <span class="hljs-comment">//setDefaultCloseOperation(EXIT_ON_CLOSE);</span>
+        <span class="hljs-comment">//repaint();</span>
+
+        <span class="hljs-comment">//Set up timer to drive animation events.</span>
+        timer = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Timer</span>(speed, <span class="hljs-built_in">this</span>);
+        timer.setInitialDelay(pause);
+        timer.start();
+	}
+
+
+    <span class="hljs-comment">//Handle timer event</span>
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">actionPerformed</span><span class="hljs-params">(ActionEvent e)</span> {
+    	game.update();
+    	repaint();
+    }
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">paint</span><span class="hljs-params">( Graphics g )</span>
+    {
+        <span class="hljs-built_in">super</span>.paint( g );
+    }
+}
+</code></pre>
+<h3>Game.java</h3>
+<pre><code class="language-java"><span class="hljs-keyword">package</span> waypointgen;
+
+<span class="hljs-keyword">import</span> java.util.ArrayList;
+<span class="hljs-keyword">import</span> java.awt.Polygon;
+<span class="hljs-keyword">import</span> java.util.Random;
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">final</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Game</span> {
+
+	<span class="hljs-keyword">private</span> ArrayList&lt;Polygon&gt; obstacles;
+	<span class="hljs-keyword">private</span> ArrayList&lt;Waypoint&gt; waypoints;
+	<span class="hljs-keyword">private</span> Waypoint activeWaypoint;
+	<span class="hljs-keyword">private</span> Random randomGen;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> numObstacles;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> xsize;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> ysize;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> gridsize;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> obstacleSize;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> activeIndex;
+
+	<span class="hljs-keyword">private</span> <span class="hljs-type">boolean</span> isRunning;
+
+	<span class="hljs-type">public</span> <span class="hljs-title function_">Game</span><span class="hljs-params">(<span class="hljs-type">int</span> xsize, <span class="hljs-type">int</span> ysize, <span class="hljs-type">int</span> gridsize, <span class="hljs-type">int</span> numObstacles, <span class="hljs-type">int</span> obstacleSize)</span>
+	{
+		activeIndex = <span class="hljs-number">0</span>;
+		randomGen = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Random</span>();
+		<span class="hljs-built_in">this</span>.setObstacleSize(obstacleSize);
+		<span class="hljs-built_in">this</span>.setNumObstacles(numObstacles);
+		<span class="hljs-built_in">this</span>.setXsize(xsize);
+		<span class="hljs-built_in">this</span>.setYsize(ysize);
+		<span class="hljs-built_in">this</span>.setGridsize(gridsize);
+		<span class="hljs-built_in">this</span>.setRunning(<span class="hljs-literal">true</span>);
+		setObstacles(<span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;Polygon&gt;());
+		setWaypoints(<span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;Waypoint&gt;());
+		generateObstacles();
+		generateWaypointGrid();
+		<span class="hljs-built_in">this</span>.setActiveWaypoint(waypoints.get(<span class="hljs-number">0</span>));
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">generateObstacles</span><span class="hljs-params">()</span>
+	{
+		Polygon tmp;
+		<span class="hljs-type">int</span> centerx, centery;
+		<span class="hljs-keyword">for</span>(<span class="hljs-type">int</span> <span class="hljs-variable">i</span> <span class="hljs-operator">=</span> <span class="hljs-number">0</span>; i &lt; numObstacles; i++)
+		{
+			centerx = randomGen.nextInt(xsize);
+			centery = randomGen.nextInt(ysize);
+			tmp = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Polygon</span>();
+			<span class="hljs-comment">//tmp.addPoint(centerx + randomGen.nextInt(obstacleSize)-obstacleSize/2, centery + randomGen.nextInt(obstacleSize)-obstacleSize/2);</span>
+			tmp.addPoint(centerx + randomGen.nextInt(obstacleSize)-obstacleSize/<span class="hljs-number">2</span>, centery + randomGen.nextInt(obstacleSize)-obstacleSize/<span class="hljs-number">2</span>);
+			tmp.addPoint(centerx + randomGen.nextInt(obstacleSize)-obstacleSize/<span class="hljs-number">2</span>, centery + randomGen.nextInt(obstacleSize)-obstacleSize/<span class="hljs-number">2</span>);
+			tmp.addPoint(centerx + randomGen.nextInt(obstacleSize)-obstacleSize/<span class="hljs-number">2</span>, centery + randomGen.nextInt(obstacleSize)-obstacleSize/<span class="hljs-number">2</span>);
+			obstacles.add(tmp);
+		}
+
+		addObstacle(<span class="hljs-number">50</span>,<span class="hljs-number">50</span>,<span class="hljs-number">100</span>,<span class="hljs-number">300</span>);
+		addObstacle(<span class="hljs-number">50</span>,<span class="hljs-number">450</span>,<span class="hljs-number">100</span>,<span class="hljs-number">300</span>);
+		addObstacle(<span class="hljs-number">650</span>,<span class="hljs-number">50</span>,<span class="hljs-number">100</span>,<span class="hljs-number">300</span>);
+		addObstacle(<span class="hljs-number">650</span>,<span class="hljs-number">450</span>,<span class="hljs-number">100</span>,<span class="hljs-number">300</span>);
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">addObstacle</span><span class="hljs-params">(<span class="hljs-type">int</span> x, <span class="hljs-type">int</span> y, <span class="hljs-type">int</span> w, <span class="hljs-type">int</span> h)</span>
+	{
+		<span class="hljs-type">Polygon</span> <span class="hljs-variable">tmp</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Polygon</span>();
+		tmp.addPoint(x, y);
+		tmp.addPoint(x+w, y);
+		tmp.addPoint(x+w, y+h);
+		tmp.addPoint(x, y+h);
+		obstacles.add(tmp);
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">generateWaypointGrid</span><span class="hljs-params">()</span>
+	{
+		<span class="hljs-comment">//places a gridsize * gridsize grid of waypoints</span>
+		<span class="hljs-keyword">for</span>(<span class="hljs-type">int</span> <span class="hljs-variable">x</span> <span class="hljs-operator">=</span> <span class="hljs-number">0</span>; x &lt;= xsize/gridsize; x++)
+		{
+			<span class="hljs-keyword">for</span>(<span class="hljs-type">int</span> <span class="hljs-variable">y</span> <span class="hljs-operator">=</span> <span class="hljs-number">0</span>; y &lt;= ysize/gridsize; y++)
+			{
+				waypoints.add(<span class="hljs-keyword">new</span> <span class="hljs-title class_">Waypoint</span>(x, y, gridsize));
+				<span class="hljs-comment">//((Waypoint) waypoints.toArray()[(waypoints.size()-1)]).setColor(randomGen.nextInt(255),randomGen.nextInt(255),randomGen.nextInt(255));</span>
+			}
+		}
+
+		<span class="hljs-comment">//remove obstructed waypoints</span>
+		<span class="hljs-type">ArrayList</span>&lt;Waypoint&gt; <span class="hljs-variable">removal</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;Waypoint&gt;();
+		<span class="hljs-keyword">for</span>(Waypoint w : waypoints)
+		{
+			<span class="hljs-keyword">for</span>(Polygon p : obstacles)
+			{
+				<span class="hljs-keyword">if</span>(p.contains(w.getX(), w.getY()))
+					removal.add(w);
+			}
+		}
+		waypoints.removeAll(removal);
+
+		<span class="hljs-comment">//links neighboring waypoints</span>
+		<span class="hljs-keyword">for</span>(Waypoint w : waypoints)
+		{
+			<span class="hljs-keyword">for</span>(Waypoint n : waypoints)
+			{
+				<span class="hljs-keyword">if</span>((Math.abs(w.getRX() - n.getRX()) == <span class="hljs-number">1</span> &amp;&amp; Math.abs(w.getRY() - n.getRY()) == <span class="hljs-number">0</span>) ||
+				   (Math.abs(w.getRX() - n.getRX()) == <span class="hljs-number">0</span> &amp;&amp; Math.abs(w.getRY() - n.getRY()) == <span class="hljs-number">1</span>))
+				{
+					w.addNeighbor(n);
+				}
+			}
+		}
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">update</span><span class="hljs-params">()</span>
+	{
+		<span class="hljs-keyword">if</span>(activeIndex &lt; waypoints.size())
+		{
+			<span class="hljs-keyword">if</span>(activeWaypoint.scan(obstacles))
+			{
+				activeIndex++;
+				<span class="hljs-keyword">if</span>(activeIndex &lt; waypoints.size())
+				{
+
+					setActiveWaypoint(waypoints.get(activeIndex));
+				}
+			}
+		}
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getNumObstacles</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> numObstacles;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setNumObstacles</span><span class="hljs-params">(<span class="hljs-type">int</span> numObstacles)</span> {
+		<span class="hljs-built_in">this</span>.numObstacles = numObstacles;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">ArrayList</span>&lt;Polygon&gt; <span class="hljs-title function_">getObstacles</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> obstacles;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setObstacles</span><span class="hljs-params">(ArrayList&lt;Polygon&gt; obstacles)</span> {
+		<span class="hljs-built_in">this</span>.obstacles = obstacles;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">ArrayList</span>&lt;Waypoint&gt; <span class="hljs-title function_">getWaypoints</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> waypoints;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setWaypoints</span><span class="hljs-params">(ArrayList&lt;Waypoint&gt; waypoints)</span> {
+		<span class="hljs-built_in">this</span>.waypoints = waypoints;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">Waypoint</span> <span class="hljs-title function_">getActiveWaypoint</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> activeWaypoint;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setActiveWaypoint</span><span class="hljs-params">(Waypoint activeWaypoint)</span> {
+		<span class="hljs-built_in">this</span>.activeWaypoint = activeWaypoint;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getObstacleSize</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> obstacleSize;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setObstacleSize</span><span class="hljs-params">(<span class="hljs-type">int</span> obstacleSize)</span> {
+		<span class="hljs-built_in">this</span>.obstacleSize = obstacleSize;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getGridsize</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> gridsize;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setGridsize</span><span class="hljs-params">(<span class="hljs-type">int</span> gridsize)</span> {
+		<span class="hljs-built_in">this</span>.gridsize = gridsize;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getXsize</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> xsize;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setXsize</span><span class="hljs-params">(<span class="hljs-type">int</span> xsize)</span> {
+		<span class="hljs-built_in">this</span>.xsize = xsize;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getYsize</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> ysize;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setYsize</span><span class="hljs-params">(<span class="hljs-type">int</span> ysize)</span> {
+		<span class="hljs-built_in">this</span>.ysize = ysize;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">isRunning</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> isRunning;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setRunning</span><span class="hljs-params">(<span class="hljs-type">boolean</span> isRunning)</span> {
+		<span class="hljs-built_in">this</span>.isRunning = isRunning;
+	}
+}
+</code></pre>
+<h3>Waypoint.java</h3>
+<pre><code class="language-java"><span class="hljs-keyword">package</span> waypointgen;
+
+<span class="hljs-keyword">import</span> java.awt.Color;
+<span class="hljs-keyword">import</span> java.awt.Polygon;
+<span class="hljs-keyword">import</span> java.util.ArrayList;
+
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Waypoint</span> {
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> x;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> y;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> rx;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> ry;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> angle;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">double</span> rad;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> centerx;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">int</span> centery;
+	<span class="hljs-keyword">private</span> <span class="hljs-type">double</span> cover;
+	<span class="hljs-keyword">private</span> Color color;
+	<span class="hljs-keyword">private</span> Color colliderColor;
+	<span class="hljs-keyword">private</span> ArrayList&lt;Waypoint&gt; neighbors;
+	<span class="hljs-keyword">private</span> Polygon collider;
+	<span class="hljs-keyword">private</span> Polygon colliderStart;
+
+	<span class="hljs-type">public</span> <span class="hljs-title function_">Waypoint</span><span class="hljs-params">(<span class="hljs-type">int</span> x, <span class="hljs-type">int</span> y, <span class="hljs-type">int</span> gridsize)</span>
+	{
+		<span class="hljs-built_in">this</span>.setColliderColor(Color.blue);
+		<span class="hljs-built_in">this</span>.setCover(<span class="hljs-number">0</span>);
+		<span class="hljs-built_in">this</span>.setX(x * gridsize);
+		<span class="hljs-built_in">this</span>.setY(y * gridsize);
+		<span class="hljs-built_in">this</span>.setRX(x);
+		<span class="hljs-built_in">this</span>.setRY(y);
+		<span class="hljs-built_in">this</span>.setColor(Color.gray);
+		angle = <span class="hljs-number">0</span>;
+		setNeighbors(<span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;Waypoint&gt;());
+		makeCollider();
+	}
+
+	<span class="hljs-keyword">private</span> <span class="hljs-type">void</span> <span class="hljs-title function_">makeCollider</span><span class="hljs-params">()</span>
+	{
+		collider = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Polygon</span>();
+		collider.addPoint(x, y);
+		<span class="hljs-comment">//collider.addPoint(x, y+2);</span>
+		collider.addPoint(x+<span class="hljs-number">200</span>, y+<span class="hljs-number">2</span>);
+		collider.addPoint(x+<span class="hljs-number">200</span>, y-<span class="hljs-number">2</span>);
+		<span class="hljs-comment">//collider.addPoint(x, y-2);</span>
+		colliderStart = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Polygon</span>();
+		colliderStart.addPoint(x, y);
+		<span class="hljs-comment">//collider.addPoint(x, y+2);</span>
+		colliderStart.addPoint(x+<span class="hljs-number">200</span>, y+<span class="hljs-number">2</span>);
+		colliderStart.addPoint(x+<span class="hljs-number">200</span>, y-<span class="hljs-number">2</span>);
+		<span class="hljs-comment">//collider.addPoint(x, y-2);</span>
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">rotateCollider</span><span class="hljs-params">(<span class="hljs-type">double</span> degrees)</span>
+	{
+		rad = degrees * (Math.PI/<span class="hljs-number">180.0</span>);
+		centerx = colliderStart.xpoints[<span class="hljs-number">0</span>];
+		centery = colliderStart.ypoints[<span class="hljs-number">0</span>];
+		<span class="hljs-keyword">for</span>(<span class="hljs-type">int</span> <span class="hljs-variable">i</span> <span class="hljs-operator">=</span> <span class="hljs-number">1</span>; i &lt; collider.npoints; i++)
+		{
+			<span class="hljs-type">int</span> <span class="hljs-variable">dx</span> <span class="hljs-operator">=</span> colliderStart.xpoints[i] - centerx;
+			<span class="hljs-type">int</span> <span class="hljs-variable">dy</span> <span class="hljs-operator">=</span> colliderStart.ypoints[i] - centery;
+			collider.xpoints[i] = (<span class="hljs-type">int</span>) (centerx + dx * Math.cos(rad) - dy * Math.sin(rad));
+			collider.ypoints[i] = (<span class="hljs-type">int</span>) (centery + dx * Math.sin(rad) + dy * Math.cos(rad));
+		}
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">scan</span><span class="hljs-params">(ArrayList&lt;Polygon&gt; obstacles)</span>
+	{
+		rotateCollider(angle);
+		<span class="hljs-type">boolean</span> <span class="hljs-variable">hit</span><span class="hljs-operator">=</span><span class="hljs-literal">false</span>;
+		<span class="hljs-keyword">for</span>(Polygon p : obstacles)
+		{
+			<span class="hljs-keyword">for</span>(<span class="hljs-type">int</span> <span class="hljs-variable">i</span> <span class="hljs-operator">=</span> <span class="hljs-number">0</span>; i &lt;= <span class="hljs-number">200</span>; i += <span class="hljs-number">40</span>)
+			{
+				<span class="hljs-keyword">if</span>(p.contains(centerx+i*Math.cos(rad), centery+i*Math.sin(rad)))
+				{
+					hit=<span class="hljs-literal">true</span>;
+				}
+			}
+		}
+		<span class="hljs-keyword">if</span>(hit)
+		{
+			cover += <span class="hljs-number">1</span>/<span class="hljs-number">36.0</span>;
+			setColliderColor(Color.red);
+		}
+		<span class="hljs-keyword">else</span>
+			setColliderColor(Color.blue);
+
+
+		angle += <span class="hljs-number">10</span>;
+		<span class="hljs-keyword">if</span>(angle &gt;= <span class="hljs-number">360</span>)
+		{
+			setColor(<span class="hljs-keyword">new</span> <span class="hljs-title class_">Color</span>(<span class="hljs-number">0</span>,(<span class="hljs-type">int</span>)(<span class="hljs-number">255</span>*Math.min(<span class="hljs-number">1</span>, cover*<span class="hljs-number">1.2</span>)),<span class="hljs-number">0</span>));
+			<span class="hljs-keyword">return</span> <span class="hljs-literal">true</span>;
+		}
+
+		<span class="hljs-keyword">return</span> <span class="hljs-literal">false</span>;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getX</span><span class="hljs-params">()</span>
+	{
+		<span class="hljs-keyword">return</span> x;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setX</span><span class="hljs-params">(<span class="hljs-type">int</span> x)</span>
+	{
+		<span class="hljs-built_in">this</span>.x = x;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getY</span><span class="hljs-params">()</span>
+	{
+		<span class="hljs-keyword">return</span> y;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setY</span><span class="hljs-params">(<span class="hljs-type">int</span> y)</span>
+	{
+		<span class="hljs-built_in">this</span>.y = y;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">addNeighbor</span><span class="hljs-params">(Waypoint w)</span>
+	{
+		<span class="hljs-keyword">return</span> neighbors.add(w);
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">removeNeighbor</span><span class="hljs-params">(Waypoint w)</span>
+	{
+		<span class="hljs-keyword">return</span> neighbors.remove(w);
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">ArrayList</span>&lt;Waypoint&gt; <span class="hljs-title function_">getNeighbors</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> neighbors;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setNeighbors</span><span class="hljs-params">(ArrayList&lt;Waypoint&gt; neighbors)</span> {
+		<span class="hljs-built_in">this</span>.neighbors = neighbors;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getRX</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> rx;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setRX</span><span class="hljs-params">(<span class="hljs-type">int</span> rx)</span> {
+		<span class="hljs-built_in">this</span>.rx = rx;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getRY</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> ry;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setRY</span><span class="hljs-params">(<span class="hljs-type">int</span> ry)</span> {
+		<span class="hljs-built_in">this</span>.ry = ry;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">Color</span> <span class="hljs-title function_">getColor</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> color;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setColor</span><span class="hljs-params">(Color color)</span> {
+		<span class="hljs-built_in">this</span>.color = color;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setColor</span><span class="hljs-params">(<span class="hljs-type">int</span> r, <span class="hljs-type">int</span> b, <span class="hljs-type">int</span> g)</span> {
+		<span class="hljs-built_in">this</span>.color = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Color</span>(r,g,b);
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">Polygon</span> <span class="hljs-title function_">getCollider</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> collider;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setCollider</span><span class="hljs-params">(Polygon collider)</span> {
+		<span class="hljs-built_in">this</span>.collider = collider;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">double</span> <span class="hljs-title function_">getCover</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> cover;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setCover</span><span class="hljs-params">(<span class="hljs-type">double</span> cover)</span> {
+		<span class="hljs-built_in">this</span>.cover = cover;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">Color</span> <span class="hljs-title function_">getColliderColor</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> colliderColor;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setColliderColor</span><span class="hljs-params">(Color colliderColor)</span> {
+		<span class="hljs-built_in">this</span>.colliderColor = colliderColor;
+	}
+}
+</code></pre>
+<h3>View.java</h3>
+<pre><code class="language-java"><span class="hljs-keyword">package</span> waypointgen;
+
+<span class="hljs-keyword">import</span> javax.swing.*;
+<span class="hljs-keyword">import</span> java.awt.*;
+
+<span class="hljs-meta">@SuppressWarnings(&quot;serial&quot;)</span>
+<span class="hljs-keyword">public</span> <span class="hljs-keyword">final</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">View</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">JComponent</span>
+{
+    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Game game;
+    <span class="hljs-keyword">private</span> Graphics bufferGraphics;
+    <span class="hljs-keyword">private</span> Image offscreen;
+    <span class="hljs-keyword">private</span> <span class="hljs-type">int</span> waypointRadius;
+
+	<span class="hljs-type">public</span> <span class="hljs-title function_">View</span><span class="hljs-params">(Game game)</span>
+    {
+    	<span class="hljs-built_in">this</span>.game = game;
+    	<span class="hljs-built_in">this</span>.setWaypointRadius(<span class="hljs-number">10</span>);
+        <span class="hljs-built_in">this</span>.repaint();
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">paintComponent</span><span class="hljs-params">(Graphics g)</span>
+    {
+    	<span class="hljs-keyword">if</span>(offscreen==<span class="hljs-literal">null</span>)
+    	{
+    		offscreen=createImage(<span class="hljs-built_in">this</span>.getPreferredSize().width,<span class="hljs-built_in">this</span>.getPreferredSize().height);
+    		setBufferGraphics(offscreen.getGraphics());
+    	}
+
+    	g.setColor(Color.white);
+    	g.fillRect(<span class="hljs-number">0</span>, <span class="hljs-number">0</span>, <span class="hljs-built_in">this</span>.getPreferredSize().width,<span class="hljs-built_in">this</span>.getPreferredSize().height);
+
+    	g.setColor(Color.gray);
+    	<span class="hljs-keyword">for</span>(Waypoint w : game.getWaypoints())
+        	drawBackgroundWaypointLinks(w, g);
+
+    	<span class="hljs-keyword">for</span>(Waypoint w : game.getWaypoints())
+        	drawBackgroundWaypoint(w, g);
+
+    	g.setColor(Color.black);
+    	<span class="hljs-keyword">for</span>(Polygon p : game.getObstacles())
+        	g.fillPolygon(p);
+
+    	drawActiveWaypoint(game.getActiveWaypoint(), g);
+
+        bufferGraphics.drawImage(offscreen,<span class="hljs-number">0</span>,<span class="hljs-number">0</span>,<span class="hljs-built_in">this</span>);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Dimension</span> <span class="hljs-title function_">getPreferredSize</span><span class="hljs-params">()</span>
+    {
+        <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Dimension</span>(game.getXsize(), game.getYsize());
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">drawActiveWaypoint</span><span class="hljs-params">(Waypoint w, Graphics g)</span>
+    {
+    	g.setColor(w.getColor());
+    	g.fillOval(w.getX()-waypointRadius*<span class="hljs-number">2</span>, w.getY()-waypointRadius*<span class="hljs-number">2</span>, <span class="hljs-number">4</span>*waypointRadius, <span class="hljs-number">4</span>*waypointRadius);
+    	g.setColor(w.getColliderColor());
+    	g.fillPolygon(w.getCollider());
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">drawBackgroundWaypoint</span><span class="hljs-params">(Waypoint w, Graphics g)</span>
+    {
+    	g.setColor(w.getColor());
+    	g.fillOval(w.getX()-waypointRadius, w.getY()-waypointRadius, <span class="hljs-number">2</span>*waypointRadius, <span class="hljs-number">2</span>*waypointRadius);
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">drawBackgroundWaypointLinks</span><span class="hljs-params">(Waypoint w, Graphics g)</span>
+    {
+    	<span class="hljs-keyword">for</span>(Waypoint n : w.getNeighbors())
+    		g.drawLine(w.getX(), w.getY(), n.getX(), n.getY());
+    }
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">Graphics</span> <span class="hljs-title function_">getBufferGraphics</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> bufferGraphics;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setBufferGraphics</span><span class="hljs-params">(Graphics bufferGraphics)</span> {
+		<span class="hljs-built_in">this</span>.bufferGraphics = bufferGraphics;
+	}
+
+    <span class="hljs-keyword">public</span> <span class="hljs-type">int</span> <span class="hljs-title function_">getWaypointRadius</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> waypointRadius;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">setWaypointRadius</span><span class="hljs-params">(<span class="hljs-type">int</span> waypointRadius)</span> {
+		<span class="hljs-built_in">this</span>.waypointRadius = waypointRadius;
+	}
+
+	<span class="hljs-keyword">public</span> <span class="hljs-type">Game</span> <span class="hljs-title function_">getGame</span><span class="hljs-params">()</span> {
+		<span class="hljs-keyword">return</span> game;
+	}
+}
+</code></pre>
+
+    
+  </div>
+</article>
+
+
+
+
+<nav class="pager" aria-label="Browse posts">
+  
+  <div>
+    <a href="/blog/new-site/">&larr; New Site</a>
+    <time datetime="2012-10-08T07:04:48Z">October 8, 2012</time>
+  </div>
+  
+  
+  <div class="older">
+    <a href="/blog/pygame-particle-system/">Pygame Particle System &rarr;</a>
+    <time datetime="2012-02-08T18:42:23Z">February 8, 2012</time>
+  </div>
+  
+</nav>
+
+
+
+      
+    </main>
+    <aside>
+      <section class="card">
+        <form role="search" action="/search/">
+  <label for="query">Search</label>
+  <div><input id="query" type="search" name="q" required><button>Go</button></div>
+</form>
+
+        <h2>Links</h2>
+        <ul>
+          <li><a href="mailto:kaelstrom@gmail.com">kaelstrom@gmail.com</a></li><li><a href="https://github.com/kaelstrom">GitHub</a></li><li><a href="https://www.linkedin.com/in/kyle-johnsen-9646ba46/">LinkedIn</a></li>
+        </ul>
+        <p class="feeds"><a href="/rss.xml">RSS</a> / <a href="/atom.xml">Atom</a></p>
+      </section>
+      <section class="card" id="history" tabindex="-1">
+        <h2>History</h2>
+        
+        
+        <details>
+          <summary>2026</summary>
+          <ul>
+            
+            <li><a href="/blog/reviving-the-site/">Reviving the Site</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2013</summary>
+          <ul>
+            
+            <li><a href="/blog/flash-mobster-gamefest-2012/">Flash Mobster - GameFest 2012</a></li>
+            
+            <li><a href="/blog/level-parsing-in-unity/">Level Parsing in Unity</a></li>
+            
+            <li><a href="/blog/beating-10000000-the-easy-way/">Beating 10,000,000 the Easy Way</a></li>
+            
+            <li><a href="/blog/hex-regions/">Hex Regions</a></li>
+            
+            <li><a href="/blog/deformed-hex-grid/">Deformed Hex Grid</a></li>
+            
+            <li><a href="/blog/learning-digital-painting/">Learning Digital Painting</a></li>
+            
+            <li><a href="/blog/up-down-vote-funneling/">Up/Down Vote Funneling</a></li>
+            
+          </ul>
+        </details>
+        
+        <details open>
+          <summary>2012</summary>
+          <ul>
+            
+            <li><a href="/blog/3d-carving-tool/">3D Carving Tool</a></li>
+            
+            <li><a href="/blog/volumetric-grid-with-python-and-opengl/">Volumetric Grid with Python and OpenGL</a></li>
+            
+            <li><a href="/blog/outlining-a-narrative/">Outlining a Narrative</a></li>
+            
+            <li><a href="/blog/my-own-hacking-minigame/">My own hacking minigame</a></li>
+            
+            <li><a href="/blog/new-site/">New Site</a></li>
+            
+            <li><a href="/blog/tactical-waypoint-generator/" aria-current="page">Tactical Waypoint Generator</a></li>
+            
+            <li><a href="/blog/pygame-particle-system/">Pygame Particle System</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2011</summary>
+          <ul>
+            
+            <li><a href="/blog/input-mappings/">Input Mappings</a></li>
+            
+            <li><a href="/blog/veneficus/">Veneficus</a></li>
+            
+            <li><a href="/blog/glorious-cave-raid/">Glorious Cave Raid</a></li>
+            
+            <li><a href="/blog/fungsurrection/">Fungsurrection</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2010</summary>
+          <ul>
+            
+            <li><a href="/blog/potential-field-demo/">Potential Field Demo</a></li>
+            
+            <li><a href="/blog/fiducia/">Fiducia</a></li>
+            
+            <li><a href="/blog/hueshift/">HueShift</a></li>
+            
+          </ul>
+        </details>
+        
+      </section>
+    </aside>
+  </div>
+  <footer class="wrap">
+    <span>&copy; 2026 Kyle Johnsen</span>
+    <a href="#top">Back to top &uarr;</a>
+  </footer>
+  
+  <!-- Cloudflare Web Analytics -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "918a27d489884f70823fdec1be1d0008"}'></script>
+  <!-- End Cloudflare Web Analytics -->
+  
+
+</body>
+</html>

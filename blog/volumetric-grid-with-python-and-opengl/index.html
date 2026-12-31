@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en-us">
+
+<head>
+  <meta charset="utf-8">
+  <link rel="preload" href="/fonts/roboto-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/roboto-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pt-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+  
+  
+  <title>Volumetric Grid with Python and OpenGL | Kyle Johnsen</title>
+  <meta name="description" content="Rendering a three-dimensional grid of points with Python and OpenGL, with source code.">
+  <meta property="og:title" content="Volumetric Grid with Python and OpenGL | Kyle Johnsen">
+  <meta property="og:description" content="Rendering a three-dimensional grid of points with Python and OpenGL, with source code.">
+  <meta property="og:url" content="https://kaelstrom.com/blog/volumetric-grid-with-python-and-opengl/">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="https://kaelstrom.com/images/2.png">
+  <meta name="twitter:card" content="summary_large_image">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="alternate" type="application/atom+xml" title="Atom feed" href="/atom.xml">
+  <link rel="alternate" type="application/rss+xml" title="RSS feed" href="/rss.xml">
+  <link rel="canonical" href="https://kaelstrom.com/blog/volumetric-grid-with-python-and-opengl/">
+
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a rel="home" href="/">Kyle Johnsen</a>
+      <p>Programming and Games</p>
+    </div>
+  </header>
+
+  <nav class="menu" aria-label="Main">
+    <div class="wrap">
+      <a href="/" aria-current="location">Blog</a>
+      <a href="/about/">About</a>
+      <a class="mobile-search" href="/search/">Search</a>
+    </div>
+  </nav>
+
+  <div class="wrap columns">
+    <main id="main">
+      
+        
+        
+
+<article class="card">
+  <h1>Volumetric Grid with Python and OpenGL</h1>
+  <p class="meta">
+    
+    <time datetime="2012-10-30T05:24:25Z">October 30, 2012</time>
+    
+    
+  </p>
+  
+  <div class="prose">
+    
+      <p>Heavily taken from <a href="https://sites.google.com/site/dlampetest/python/vectorized-particle-system-and-geometry-shaders">dlampetest</a>, the start of a beautiful relationship between me and thousands of dots.</p>
+<p><img src="/images/2.png" alt="Thousands of points arranged in a three-dimensional OpenGL grid" width="1287" height="746" loading="lazy"></p>
+<!-- more -->
+<pre><code class="language-python"><span class="hljs-keyword">from</span> OpenGL.GL <span class="hljs-keyword">import</span> *
+<span class="hljs-keyword">from</span> OpenGL.GLU <span class="hljs-keyword">import</span> *
+<span class="hljs-keyword">from</span> OpenGL.GLUT <span class="hljs-keyword">import</span> *
+<span class="hljs-keyword">from</span> OpenGL <span class="hljs-keyword">import</span> GL <span class="hljs-keyword">as</span> gl
+<span class="hljs-keyword">import</span> random
+<span class="hljs-keyword">import</span> time
+<span class="hljs-keyword">import</span> numpy
+<span class="hljs-keyword">import</span> math
+
+<span class="hljs-comment">#These three defines exist in OpenGL.GL, but does not correspond to those used here</span>
+GL_GEOMETRY_SHADER_EXT       = <span class="hljs-number">0x8DD9</span>
+GL_GEOMETRY_INPUT_TYPE_EXT   = <span class="hljs-number">0x8DDB</span>
+GL_GEOMETRY_OUTPUT_TYPE_EXT  = <span class="hljs-number">0x8DDC</span>
+GL_GEOMETRY_VERTICES_OUT_EXT = <span class="hljs-number">0x8DDA</span>
+
+
+<span class="hljs-comment"># Define the missing glProgramParameteri method</span>
+_glProgramParameteri = <span class="hljs-literal">None</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">glProgramParameteri</span>(<span class="hljs-params"> program, pname, value  </span>):
+    <span class="hljs-keyword">global</span> _glProgramParameteri
+    <span class="hljs-keyword">if</span> <span class="hljs-keyword">not</span> _glProgramParameteri:
+        <span class="hljs-keyword">import</span> ctypes
+        <span class="hljs-comment"># Open the opengl32.dll</span>
+        gldll = ctypes.<span class="hljs-property">windll</span>.<span class="hljs-property">opengl32</span>
+        <span class="hljs-comment"># define a function pointer prototype of *(GLuint program, GLenum pname, GLint value)</span>
+        prototype = ctypes.<span class="hljs-title function_ invoke__">WINFUNCTYPE</span>( ctypes.<span class="hljs-property">c_int</span>, ctypes.<span class="hljs-property">c_uint</span>, ctypes.<span class="hljs-property">c_uint</span>, ctypes.<span class="hljs-property">c_int</span> )
+        <span class="hljs-comment"># Get the win gl func adress</span>
+        fptr = gldll.<span class="hljs-title function_ invoke__">wglGetProcAddress</span>( <span class="hljs-string">&#x27;glProgramParameteriEXT&#x27;</span> )
+        <span class="hljs-keyword">if</span> fptr==<span class="hljs-number">0</span>:
+            <span class="hljs-keyword">raise</span> Exception( <span class="hljs-string">&quot;wglGetProcAddress(&#x27;glProgramParameteriEXT&#x27;) \
+                         returned a zero adress, which will result in a nullpointer error if used.&quot;</span>)
+        _glProgramParameteri = prototype( fptr )
+    _glProgramParameteri( program, pname, value )
+
+<span class="hljs-comment"># Define the missing glCreateShaderObject method</span>
+_glCreateShaderObject = <span class="hljs-literal">None</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">glCreateShaderObject</span>(<span class="hljs-params"> shadertype </span>):
+    <span class="hljs-keyword">global</span> _glCreateShaderObject
+    <span class="hljs-keyword">if</span> <span class="hljs-keyword">not</span> _glCreateShaderObject:
+        <span class="hljs-keyword">import</span> ctypes
+        <span class="hljs-comment"># Open the opengl32.dll</span>
+        gldll = ctypes.<span class="hljs-property">windll</span>.<span class="hljs-property">opengl32</span>
+        <span class="hljs-comment"># define a function pointer prototype of *(GLuint program, GLenum pname, GLint value)</span>
+        prototype = ctypes.<span class="hljs-title function_ invoke__">WINFUNCTYPE</span>( ctypes.<span class="hljs-property">c_int</span>, ctypes.<span class="hljs-property">c_uint</span> )
+        <span class="hljs-comment"># Get the win gl func adress</span>
+        fptr = gldll.<span class="hljs-title function_ invoke__">wglGetProcAddress</span>( <span class="hljs-string">&#x27;glCreateShaderObjectARB&#x27;</span> )
+        <span class="hljs-keyword">if</span> fptr==<span class="hljs-number">0</span>:
+            <span class="hljs-keyword">raise</span> Exception( <span class="hljs-string">&quot;wglGetProcAddress(&#x27;glCreateShaderObjectARB&#x27;) \
+                          returned a zero adress, which will result in a nullpointer error if used.&quot;</span>)
+        _glCreateShaderObject = prototype( fptr )
+    <span class="hljs-keyword">return</span> _glCreateShaderObject( shadertype )
+
+vert = <span class="hljs-string">&#x27;&#x27;&#x27;
+void main(){
+    gl_FrontColor = gl_Color;
+    gl_Position = ftransform();
+}
+&#x27;&#x27;&#x27;</span>
+
+geom = <span class="hljs-string">&#x27;&#x27;&#x27;#version 120 
+#extension GL_EXT_geometry_shader4 : enable 
+const float radius = 0.05;
+varying out vec2 coord;
+
+void main() 
+{
+  gl_FrontColor = gl_FrontColorIn[0];
+
+  coord = vec2( -1,-1 );
+  gl_Position = (gl_PositionIn[0] + gl_ProjectionMatrix * vec4(-radius,-radius,0,0) );
+  EmitVertex();
+  coord = vec2( -1,1 );
+  gl_Position = (gl_PositionIn[0] + gl_ProjectionMatrix * vec4(-radius,radius, 0,0) );
+  EmitVertex();
+  coord = vec2( 1,-1 );
+  gl_Position = (gl_PositionIn[0] + gl_ProjectionMatrix * vec4( radius,-radius, 0,0) );
+  EmitVertex();
+  coord = vec2( 1,1 );
+  gl_Position = (gl_PositionIn[0] + gl_ProjectionMatrix * vec4( radius,radius, 0,0) );
+  EmitVertex();  
+  EndPrimitive();
+}
+&#x27;&#x27;&#x27;</span>
+frag = <span class="hljs-string">&#x27;&#x27;&#x27;
+in vec2 coord;
+void main(){
+    vec4 color = gl_Color;
+    color.a = 1.0-length( coord );
+    if (color.a&lt;0.0) discard;
+
+    // A VERY FAKE &quot;lighting&quot; model
+    float d = dot( normalize(vec3(coord,1.0)), vec3( 0.19, 0.19, 0.96225 ) );
+    color.rgb *= d*d;
+    // end &quot;lighting&quot;
+    
+    gl_FragColor = color;
+}
+&#x27;&#x27;&#x27;</span>
+
+theta = <span class="hljs-number">0.0</span>
+delta = <span class="hljs-number">0.0</span>
+cube_length = <span class="hljs-number">50</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">my_idle</span>( ):
+    <span class="hljs-keyword">global</span> theta
+    <span class="hljs-keyword">global</span> delta 
+    t = time.<span class="hljs-title function_ invoke__">clock</span>()
+    passed = t-delta
+    theta += passed
+    delta = t
+    <span class="hljs-keyword">global</span> POINTS
+    <span class="hljs-comment">#POINTS+=.1*(.5-numpy.random.random( cube_length**3*3 ).reshape( (-1,3) ))</span>
+    glutPostRedisplay()
+
+shader_program = <span class="hljs-literal">None</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">define_shader</span>():
+    <span class="hljs-keyword">global</span> shader_program
+    shader_program = gl.<span class="hljs-title function_ invoke__">glCreateProgram</span>()   
+    glProgramParameteri(shader_program, GL_GEOMETRY_INPUT_TYPE_EXT, gl.<span class="hljs-property">GL_POINTS</span> )
+    glProgramParameteri(shader_program, GL_GEOMETRY_OUTPUT_TYPE_EXT, gl.<span class="hljs-property">GL_TRIANGLE_STRIP</span> )
+    glProgramParameteri(shader_program, GL_GEOMETRY_VERTICES_OUT_EXT, <span class="hljs-number">4</span> )
+
+    vobj = glCreateShaderObject( GL_VERTEX_SHADER )
+    glShaderSource( vobj, vert )
+    glCompileShader( vobj )
+    <span class="hljs-built_in">print</span> glGetShaderInfoLog(vobj)
+    glAttachShader( shader_program, vobj )
+    
+    gobj = glCreateShaderObject( GL_GEOMETRY_SHADER_EXT )
+    glShaderSource( gobj, geom)    
+    glCompileShader( gobj )
+    <span class="hljs-built_in">print</span> glGetShaderInfoLog(gobj)
+    glAttachShader( shader_program, gobj )
+
+    fobj = glCreateShaderObject( GL_FRAGMENT_SHADER )
+    glShaderSource( fobj, frag)    
+    glCompileShader( fobj )
+    <span class="hljs-built_in">print</span> glGetShaderInfoLog(fobj)
+    glAttachShader( shader_program, fobj )
+    
+    glLinkProgram( shader_program )
+    <span class="hljs-built_in">print</span> glGetProgramInfoLog(shader_program)
+
+
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">reshape</span>(<span class="hljs-params"> width, height </span>):
+   glViewport(<span class="hljs-number">0</span>, <span class="hljs-number">0</span>, width, height);
+   glMatrixMode(GL_PROJECTION);
+   glLoadIdentity();
+   gluPerspective(<span class="hljs-number">65.0</span>, width / <span class="hljs-built_in">float</span>(height), <span class="hljs-number">1</span>, <span class="hljs-number">1000</span> );
+   glMatrixMode(GL_MODELVIEW);
+
+POINTS = <span class="hljs-literal">None</span>
+COLORS = <span class="hljs-literal">None</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">display</span>( ):   
+   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT )  
+   glLoadIdentity()   
+   gluLookAt( <span class="hljs-number">60.0</span>,<span class="hljs-number">60.0</span>,<span class="hljs-number">25.0</span>,
+              <span class="hljs-number">0.0</span>,<span class="hljs-number">0.0</span>,<span class="hljs-number">0.0</span>,
+              <span class="hljs-number">0.0</span>,<span class="hljs-number">0.0</span>,<span class="hljs-number">1.0</span> )
+  
+
+   glRotate( theta*<span class="hljs-number">15.0</span>, <span class="hljs-number">0.0</span>,<span class="hljs-number">0.0</span>,<span class="hljs-number">1.0</span> )
+   glTranslatef( <span class="hljs-number">25.0</span>,<span class="hljs-number">25.0</span>,<span class="hljs-number">0</span> )
+   
+   <span class="hljs-comment">#glEnable( GL_BLEND )</span>
+   glBlendFunc( GL_SRC_ALPHA, GL_ONE )
+   glUseProgram( shader_program )
+   glEnableClientState( GL_COLOR_ARRAY )
+   glEnableClientState( GL_VERTEX_ARRAY )
+   glColorPointer( <span class="hljs-number">3</span>,GL_FLOAT,<span class="hljs-number">0</span>,COLORS )
+   glVertexPointer(<span class="hljs-number">3</span>,GL_FLOAT,<span class="hljs-number">0</span>,POINTS )
+   glDrawArrays( <span class="hljs-number">0</span>,<span class="hljs-number">0</span>, <span class="hljs-built_in">len</span>( POINTS ) )
+  
+   glutSwapBuffers()
+
+
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">init</span>():
+    glutInit(sys.<span class="hljs-property">argv</span>)
+    glutInitDisplayMode(GLUT_RGB | GLUT_DEPTH | GLUT_DOUBLE )
+    glutInitWindowSize(<span class="hljs-number">1280</span>, <span class="hljs-number">720</span>)
+    <span class="hljs-comment"># Open a window</span>
+    glutCreateWindow(<span class="hljs-string">&quot;Glut test window&quot;</span>)
+    
+    glutReshapeFunc( reshape )
+    glutDisplayFunc( display )
+    glutIdleFunc( my_idle )
+    glEnable( GL_DEPTH_TEST )
+    glClearColor( <span class="hljs-number">1</span>,<span class="hljs-number">1</span>,<span class="hljs-number">1</span>,<span class="hljs-number">0</span> )
+
+    define_shader()
+
+
+    <span class="hljs-keyword">global</span> POINTS
+    <span class="hljs-keyword">global</span> COLORS
+    COLORS =numpy.<span class="hljs-property">random</span>.<span class="hljs-title function_ invoke__">random</span>( cube_length**<span class="hljs-number">3</span>*<span class="hljs-number">3</span> ).<span class="hljs-title function_ invoke__">reshape</span>( (-<span class="hljs-number">1</span>,<span class="hljs-number">3</span>) )
+    POINTS = <span class="hljs-number">100</span>*numpy.<span class="hljs-title function_ invoke__">ones</span>( cube_length**<span class="hljs-number">3</span>*<span class="hljs-number">3</span> ).<span class="hljs-title function_ invoke__">reshape</span>( (-<span class="hljs-number">1</span>,<span class="hljs-number">3</span>) )  
+    
+    c=<span class="hljs-number">0</span>
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(cube_length):
+        <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(cube_length):
+            <span class="hljs-keyword">for</span> k <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(cube_length):
+                POINTS[i*cube_length**<span class="hljs-number">2</span>+j*cube_length+k] = [i+i*j,j+j*k,k+k*i]
+                c+=<span class="hljs-number">1</span>
+                
+    POINTS*=<span class="hljs-number">.02</span>
+     
+    glutMainLoop();
+
+init()
+</code></pre>
+
+    
+  </div>
+</article>
+
+
+
+
+<nav class="pager" aria-label="Browse posts">
+  
+  <div>
+    <a href="/blog/3d-carving-tool/">&larr; 3D Carving Tool</a>
+    <time datetime="2012-12-03T05:36:11Z">December 3, 2012</time>
+  </div>
+  
+  
+  <div class="older">
+    <a href="/blog/outlining-a-narrative/">Outlining a Narrative &rarr;</a>
+    <time datetime="2012-10-17T06:46:15Z">October 17, 2012</time>
+  </div>
+  
+</nav>
+
+
+
+      
+    </main>
+    <aside>
+      <section class="card">
+        <form role="search" action="/search/">
+  <label for="query">Search</label>
+  <div><input id="query" type="search" name="q" required><button>Go</button></div>
+</form>
+
+        <h2>Links</h2>
+        <ul>
+          <li><a href="mailto:kaelstrom@gmail.com">kaelstrom@gmail.com</a></li><li><a href="https://github.com/kaelstrom">GitHub</a></li><li><a href="https://www.linkedin.com/in/kyle-johnsen-9646ba46/">LinkedIn</a></li>
+        </ul>
+        <p class="feeds"><a href="/rss.xml">RSS</a> / <a href="/atom.xml">Atom</a></p>
+      </section>
+      <section class="card" id="history" tabindex="-1">
+        <h2>History</h2>
+        
+        
+        <details>
+          <summary>2026</summary>
+          <ul>
+            
+            <li><a href="/blog/reviving-the-site/">Reviving the Site</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2013</summary>
+          <ul>
+            
+            <li><a href="/blog/flash-mobster-gamefest-2012/">Flash Mobster - GameFest 2012</a></li>
+            
+            <li><a href="/blog/level-parsing-in-unity/">Level Parsing in Unity</a></li>
+            
+            <li><a href="/blog/beating-10000000-the-easy-way/">Beating 10,000,000 the Easy Way</a></li>
+            
+            <li><a href="/blog/hex-regions/">Hex Regions</a></li>
+            
+            <li><a href="/blog/deformed-hex-grid/">Deformed Hex Grid</a></li>
+            
+            <li><a href="/blog/learning-digital-painting/">Learning Digital Painting</a></li>
+            
+            <li><a href="/blog/up-down-vote-funneling/">Up/Down Vote Funneling</a></li>
+            
+          </ul>
+        </details>
+        
+        <details open>
+          <summary>2012</summary>
+          <ul>
+            
+            <li><a href="/blog/3d-carving-tool/">3D Carving Tool</a></li>
+            
+            <li><a href="/blog/volumetric-grid-with-python-and-opengl/" aria-current="page">Volumetric Grid with Python and OpenGL</a></li>
+            
+            <li><a href="/blog/outlining-a-narrative/">Outlining a Narrative</a></li>
+            
+            <li><a href="/blog/my-own-hacking-minigame/">My own hacking minigame</a></li>
+            
+            <li><a href="/blog/new-site/">New Site</a></li>
+            
+            <li><a href="/blog/tactical-waypoint-generator/">Tactical Waypoint Generator</a></li>
+            
+            <li><a href="/blog/pygame-particle-system/">Pygame Particle System</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2011</summary>
+          <ul>
+            
+            <li><a href="/blog/input-mappings/">Input Mappings</a></li>
+            
+            <li><a href="/blog/veneficus/">Veneficus</a></li>
+            
+            <li><a href="/blog/glorious-cave-raid/">Glorious Cave Raid</a></li>
+            
+            <li><a href="/blog/fungsurrection/">Fungsurrection</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2010</summary>
+          <ul>
+            
+            <li><a href="/blog/potential-field-demo/">Potential Field Demo</a></li>
+            
+            <li><a href="/blog/fiducia/">Fiducia</a></li>
+            
+            <li><a href="/blog/hueshift/">HueShift</a></li>
+            
+          </ul>
+        </details>
+        
+      </section>
+    </aside>
+  </div>
+  <footer class="wrap">
+    <span>&copy; 2026 Kyle Johnsen</span>
+    <a href="#top">Back to top &uarr;</a>
+  </footer>
+  
+  <!-- Cloudflare Web Analytics -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "918a27d489884f70823fdec1be1d0008"}'></script>
+  <!-- End Cloudflare Web Analytics -->
+  
+
+</body>
+</html>

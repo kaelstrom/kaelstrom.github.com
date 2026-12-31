@@ -1,0 +1,442 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>Kyle Johnsen</title>
+<subtitle>Programming and Games</subtitle>
+<link href="https://kaelstrom.com/"/>
+<link rel="self" href="https://kaelstrom.com/atom.xml"/>
+<id>https://kaelstrom.com/</id>
+<updated>2026-12-30T17:00:00Z</updated>
+<author><name>Kyle Johnsen</name></author>
+<entry>
+<title>Reviving the Site</title>
+<link href="https://kaelstrom.com/blog/reviving-the-site/"/>
+<id>https://kaelstrom.com/blog/reviving-the-site/</id>
+<published>2026-12-30T17:00:00Z</published>
+<updated>2026-12-30T17:00:00Z</updated>
+<content type="html">&lt;p&gt;Now that I’ve left my corporate job, reviving this website.&lt;br&gt;
+It’s been quite a few years, to the point that the old VPS provider has gone defunct and the original files are gone.&lt;br&gt;
+Fortunately between the wayback machine and some old github pages, I was able to reconstruct the content staying pretty true to how it looked at the time.&lt;/p&gt;
+</content>
+</entry>
+<entry>
+<title>Flash Mobster - GameFest 2012</title>
+<link href="https://kaelstrom.com/blog/flash-mobster-gamefest-2012/"/>
+<id>https://kaelstrom.com/blog/flash-mobster-gamefest-2012/</id>
+<published>2013-06-24T20:55:20Z</published>
+<updated>2013-06-24T20:55:20Z</updated>
+<content type="html">&lt;p&gt;Just uploaded the windows build of Flash Mobster that my team and I demoed at GameFest 2012.&lt;br&gt;
+It’s a crossover between Audiosurf and DDR that runs off of your music.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://kaelstrom.com/images/flash-mobster.png&quot; alt=&quot;Flash Mobster gameplay showing colored dance steps beside a runner weaving through traffic and leaving a rainbow trail&quot; width=&quot;1094&quot; height=&quot;608&quot; loading=&quot;lazy&quot;&gt;&lt;/p&gt;
+&lt;p&gt;Here’s the build: &lt;a href=&quot;https://kaelstrom.com/files/Flash%20Mobster%20-%20Gamefest%202012.zip&quot;&gt;Flash Mobster – Gamefest 2012 (Windows only, 59 MB ZIP)&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Brett put up a quick write up awhile back: &lt;a href=&quot;http://brett-kaplan.tumblr.com/tagged/game#31466216582&quot;&gt;Brett’s write up.&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;I’ll put up a technical summary when time (and my unity licensing) permits.&lt;/p&gt;
+</content>
+</entry>
+<entry>
+<title>Level Parsing in Unity</title>
+<link href="https://kaelstrom.com/blog/level-parsing-in-unity/"/>
+<id>https://kaelstrom.com/blog/level-parsing-in-unity/</id>
+<published>2013-06-01T20:26:03Z</published>
+<updated>2013-06-01T20:26:03Z</updated>
+<content type="html">&lt;p&gt;&lt;img src=&quot;https://kaelstrom.com/images/11.png&quot; alt=&quot;Unity level geometry generated from the text map, with walls and turrets&quot; width=&quot;631&quot; height=&quot;509&quot; loading=&quot;lazy&quot;&gt;&lt;br&gt;
+Made a rudimentary level parser in unity over the past couple hours.&lt;/p&gt;
+&lt;!-- more --&gt;
+&lt;p&gt;It takes in this text file:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;@ prefab Agents/Player
+b prefab Walls/Boundary
+w prefab Walls/DefaultWall
+L prefab Agents/LaserTurret
+
+% Floor 1
+bbbbbbbbbbbbbbbbbbbbbbbbb
+bwwwwwwwwwwwwwwwwwwwwwwwb
+bw w   w    Lw         wb
+bw w   w     w         wb
+bw w   w     w         wb
+bw w             wwwwwwwb
+bw    wwwww   wwww     wb
+bw    w   w   w  w ww  wb
+bw        w   w       Lwb
+bwwwwww   w @ w  wwwwwwwb
+bw                     wb
+bw                     wb
+bwwwwwwww        wwwwwwwb
+bw                     wb
+bw                     wb
+bw                     wb
+bw         L    L      wb
+bw                     wb
+bw L                   wb
+bwwwwwwwwwwwwwwwwwwwwwwwb
+bbbbbbbbbbbbbbbbbbbbbbbbb
+
+% Floor 2
+bbbbbbbbbbbbbbbbbbbbbbbbb
+b                       b
+b                       b
+b                       b
+b                       b
+b                       b
+b                       b
+b                       b
+b                       b
+bwwwwwwwww              b
+b                       b
+b                       b
+b                       b
+b         L             b
+b          L            b
+b           L           b
+b            L          b
+b             L         b
+b              L        b
+b               L       b
+bbbbbbbbbbbbbbbbbbbbbbbbb
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;And generates the geometry above.&lt;br&gt;
+Here’s the function that does it:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-javascript&quot;&gt;&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; level : &lt;span class=&quot;hljs-title class_&quot;&gt;TextAsset&lt;/span&gt; = &lt;span class=&quot;hljs-literal&quot;&gt;null&lt;/span&gt;;
+&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; symbols = &lt;span class=&quot;hljs-keyword&quot;&gt;new&lt;/span&gt; &lt;span class=&quot;hljs-title class_&quot;&gt;Array&lt;/span&gt;();
+&lt;span class=&quot;hljs-keyword&quot;&gt;function&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;ParseFile&lt;/span&gt;(&lt;span class=&quot;hljs-params&quot;&gt;&lt;/span&gt;)
+{
+	&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; pos : &lt;span class=&quot;hljs-title class_&quot;&gt;Vector3&lt;/span&gt;;
+	&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; x = &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;;
+	&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; z = &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;;
+	&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; levelstring = level.&lt;span class=&quot;hljs-property&quot;&gt;text&lt;/span&gt;;
+	
+	&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; leveldata = levelstring.&lt;span class=&quot;hljs-title class_&quot;&gt;Split&lt;/span&gt;(&lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;%&amp;quot;&lt;/span&gt;[&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;]);
+	
+	&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; symbolstrings = leveldata[&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;].&lt;span class=&quot;hljs-title class_&quot;&gt;Split&lt;/span&gt;(&lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;&#92;n&amp;quot;&lt;/span&gt;[&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;]);
+	
+	&lt;span class=&quot;hljs-keyword&quot;&gt;for&lt;/span&gt;(&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; symbolstring : &lt;span class=&quot;hljs-title class_&quot;&gt;String&lt;/span&gt; &lt;span class=&quot;hljs-keyword&quot;&gt;in&lt;/span&gt; symbolstrings)
+	{
+		&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; symboldata = symbolstring.&lt;span class=&quot;hljs-title class_&quot;&gt;Split&lt;/span&gt;(&lt;span class=&quot;hljs-string&quot;&gt;&amp;quot; &amp;quot;&lt;/span&gt;[&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;]);
+		&lt;span class=&quot;hljs-keyword&quot;&gt;if&lt;/span&gt;(symboldata.&lt;span class=&quot;hljs-property&quot;&gt;Length&lt;/span&gt; == &lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt; &amp;amp;&amp;amp; symboldata[&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;] == &lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;prefab&amp;quot;&lt;/span&gt;)
+		{
+			symbols.&lt;span class=&quot;hljs-title class_&quot;&gt;Add&lt;/span&gt;(symboldata[&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;]);
+			symbols.&lt;span class=&quot;hljs-title class_&quot;&gt;Add&lt;/span&gt;(&lt;span class=&quot;hljs-title class_&quot;&gt;Resources&lt;/span&gt;.&lt;span class=&quot;hljs-title class_&quot;&gt;Load&lt;/span&gt;(&lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;Prefabs/&amp;quot;&lt;/span&gt; + symboldata[&lt;span class=&quot;hljs-number&quot;&gt;2&lt;/span&gt;]));
+		}
+	}
+	&lt;span class=&quot;hljs-title class_&quot;&gt;Debug&lt;/span&gt;.&lt;span class=&quot;hljs-title class_&quot;&gt;Log&lt;/span&gt;(symbols);
+	
+	&lt;span class=&quot;hljs-keyword&quot;&gt;for&lt;/span&gt;(&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; i = &lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;; i &amp;lt; leveldata.&lt;span class=&quot;hljs-property&quot;&gt;length&lt;/span&gt;; i++)
+	{
+		&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; lines = leveldata[i].&lt;span class=&quot;hljs-title class_&quot;&gt;Split&lt;/span&gt;(&lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;&#92;n&amp;quot;&lt;/span&gt;[&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;]);
+		z = &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;;
+		&lt;span class=&quot;hljs-keyword&quot;&gt;for&lt;/span&gt;(&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; line &lt;span class=&quot;hljs-keyword&quot;&gt;in&lt;/span&gt; lines)
+		{
+			line = line.&lt;span class=&quot;hljs-title class_&quot;&gt;TrimEnd&lt;/span&gt;();
+			&lt;span class=&quot;hljs-keyword&quot;&gt;if&lt;/span&gt;(line.&lt;span class=&quot;hljs-property&quot;&gt;Length&lt;/span&gt; == &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt; || line[&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;] == &lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;%&amp;quot;&lt;/span&gt;[&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;])
+			{
+				&lt;span class=&quot;hljs-keyword&quot;&gt;break&lt;/span&gt;;
+			}
+			x = &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;;
+			&lt;span class=&quot;hljs-keyword&quot;&gt;for&lt;/span&gt;(&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; c &lt;span class=&quot;hljs-keyword&quot;&gt;in&lt;/span&gt; line)
+			{
+	            pos = &lt;span class=&quot;hljs-title class_&quot;&gt;Vector3&lt;/span&gt; (x, -&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;+i*&lt;span class=&quot;hljs-number&quot;&gt;20&lt;/span&gt;, z);
+	            &lt;span class=&quot;hljs-title class_&quot;&gt;Instantiate&lt;/span&gt;(&lt;span class=&quot;hljs-title class_&quot;&gt;Resources&lt;/span&gt;.&lt;span class=&quot;hljs-title class_&quot;&gt;Load&lt;/span&gt;(&lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;Prefabs/Floors/DefaultFloor&amp;quot;&lt;/span&gt;), pos, &lt;span class=&quot;hljs-title class_&quot;&gt;Quaternion&lt;/span&gt;.&lt;span class=&quot;hljs-property&quot;&gt;identity&lt;/span&gt;);
+				&lt;span class=&quot;hljs-keyword&quot;&gt;for&lt;/span&gt;(&lt;span class=&quot;hljs-keyword&quot;&gt;var&lt;/span&gt; s = &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;; s*&lt;span class=&quot;hljs-number&quot;&gt;2&lt;/span&gt; &amp;lt; symbols.&lt;span class=&quot;hljs-property&quot;&gt;length&lt;/span&gt;; s+=&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;)
+				{
+					&lt;span class=&quot;hljs-keyword&quot;&gt;if&lt;/span&gt;(c == (symbols[s*&lt;span class=&quot;hljs-number&quot;&gt;2&lt;/span&gt;] &lt;span class=&quot;hljs-keyword&quot;&gt;as&lt;/span&gt; &lt;span class=&quot;hljs-title class_&quot;&gt;String&lt;/span&gt;))
+					{
+			            pos = &lt;span class=&quot;hljs-title class_&quot;&gt;Vector3&lt;/span&gt; (x, &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;+i*&lt;span class=&quot;hljs-number&quot;&gt;20&lt;/span&gt;, z);
+			            &lt;span class=&quot;hljs-title class_&quot;&gt;Instantiate&lt;/span&gt;(symbols[s*&lt;span class=&quot;hljs-number&quot;&gt;2&lt;/span&gt;+&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;], pos, &lt;span class=&quot;hljs-title class_&quot;&gt;Quaternion&lt;/span&gt;.&lt;span class=&quot;hljs-property&quot;&gt;identity&lt;/span&gt;);
+		            }
+		        }
+				x += &lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;;
+			}
+			z -= &lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;;
+		}
+	}	
+}
+&lt;/code&gt;&lt;/pre&gt;
+</content>
+</entry>
+<entry>
+<title>Beating 10,000,000 the Easy Way</title>
+<link href="https://kaelstrom.com/blog/beating-10000000-the-easy-way/"/>
+<id>https://kaelstrom.com/blog/beating-10000000-the-easy-way/</id>
+<published>2013-04-05T00:25:44Z</published>
+<updated>2013-04-05T00:25:44Z</updated>
+<content type="html">&lt;p&gt;&lt;img src=&quot;https://kaelstrom.com/images/8.png&quot; alt=&quot;The tile-matching game board in 10,000,000&quot; width=&quot;590&quot; height=&quot;442&quot; loading=&quot;lazy&quot;&gt;&lt;/p&gt;
+&lt;p&gt;I’ve had 10,000,000 for awhile, it’s a pretty fun Match 3 / PuzzleQuest sort of game that I enjoyed for a few hours before getting extremely tired of the rate of progression. It felt like a free to play curve where it starts easy but slopes up until you break down and spend a dollar to unlock the next whizbang. A couple nights ago I decided to cheat the grind by making a bot to play and beat the game.&lt;/p&gt;
+&lt;!-- more --&gt;
+&lt;p&gt;I ended up going with Java’s Robot class since it seemed rather quick to implement for this simple 2D game. I also used JNA to locate the position of the game window. From there I merged progress with Grant Kurtz, who had similar ideas about having 10,000,000 become a neat screensaver. Since the game has a fixed resolution, the code simply used a series of constants for tile and button location. The type of tile is determined by doing a fuzzy color comparison and that tile information is supposed to be used for making an intelligent decision for the next move. However, the logic was a bit bugged and the bot would be caught in a loop making an illegal move. Just to see it in action, I tried a brute force solution. In the 8*7 grid, each row has 7 possible shifts and each column has 6 possible shifts, making for 98 unique possible moves at any time. I made a for loop covering these actions and surprisingly it was very good at the game. Good enough that I left it running over night to accumulate resources for upgrades, spent them all to get full upgrades the next morning, and left it running for another hour or so before it beat the game.&lt;/p&gt;
+&lt;p&gt;It was quite neat to watch. On full upgrades, the bot would score anywhere from 2,000,000 to just over 10,000,000 points, averaging around 7,000,000. Actions were sent to the game faster than they were being rendered, so often you would see matches being made without having seen the board shift to make them.&lt;/p&gt;
+&lt;p&gt;I put it to the task of getting the steam achievements, but it’s quickly become apparent the bot needs to be smarter before that can happen. If Grant and I get around to cleaning up the code a bit, I’ll github it and paste a link for anyone interested to try.&lt;/p&gt;
+</content>
+</entry>
+<entry>
+<title>Hex Regions</title>
+<link href="https://kaelstrom.com/blog/hex-regions/"/>
+<id>https://kaelstrom.com/blog/hex-regions/</id>
+<published>2013-03-22T01:36:43Z</published>
+<updated>2013-03-22T01:36:43Z</updated>
+<content type="html">&lt;p&gt;Made code today to take in an ArrayList of hexes, put all the the edges in a list while removing duplicates, and render them as a fence around the hex region. :)&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://kaelstrom.com/images/7.png&quot; alt=&quot;A fence tracing the outside edges of a connected region of hexagons&quot; width=&quot;866&quot; height=&quot;550&quot; loading=&quot;lazy&quot;&gt;&lt;/p&gt;
+</content>
+</entry>
+<entry>
+<title>Deformed Hex Grid</title>
+<link href="https://kaelstrom.com/blog/deformed-hex-grid/"/>
+<id>https://kaelstrom.com/blog/deformed-hex-grid/</id>
+<published>2013-03-20T04:59:11Z</published>
+<updated>2013-03-20T04:59:11Z</updated>
+<content type="html">&lt;p&gt;Started messing around with the bounds of a hex grid.&lt;br&gt;
+&lt;img src=&quot;https://kaelstrom.com/images/6.png&quot; alt=&quot;Hexagonal grid with distorted boundaries&quot; width=&quot;1032&quot; height=&quot;696&quot; loading=&quot;lazy&quot;&gt;&lt;/p&gt;
+</content>
+</entry>
+<entry>
+<title>Learning Digital Painting</title>
+<link href="https://kaelstrom.com/blog/learning-digital-painting/"/>
+<id>https://kaelstrom.com/blog/learning-digital-painting/</id>
+<published>2013-02-21T03:42:04Z</published>
+<updated>2013-02-21T03:42:04Z</updated>
+<content type="html">&lt;p&gt;Just rented a Wacom graphics tablet and started following the tutorials at &lt;a href=&quot;http://ctrlpaint.com&quot;&gt;CtrlPaint.&lt;/a&gt; Here’s my first work, a friend of mine taking the role of a 40K eldar… or maybe necron.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://kaelstrom.com/images/5.png&quot; alt=&quot;Digital painting of a friend as a Warhammer 40,000 character&quot; width=&quot;800&quot; height=&quot;600&quot; loading=&quot;lazy&quot;&gt;&lt;/p&gt;
+</content>
+</entry>
+<entry>
+<title>Up/Down Vote Funneling</title>
+<link href="https://kaelstrom.com/blog/up-down-vote-funneling/"/>
+<id>https://kaelstrom.com/blog/up-down-vote-funneling/</id>
+<published>2013-01-09T06:02:08Z</published>
+<updated>2013-01-09T06:02:08Z</updated>
+<content type="html">&lt;p&gt;&lt;img src=&quot;https://kaelstrom.com/images/4.png&quot; alt=&quot;Copper prototype showing how votes are routed to comments&quot; width=&quot;742&quot; height=&quot;445&quot; loading=&quot;lazy&quot;&gt;&lt;/p&gt;
+&lt;p&gt;Been working on Copper more, got some headway on the part where you’ll divert upvotes towards comments on an article in order to give the perception of a particular public opinion. The actual mechanic needs a lot of work, but what’s there so far sure looks neat.&lt;/p&gt;
+</content>
+</entry>
+<entry>
+<title>3D Carving Tool</title>
+<link href="https://kaelstrom.com/blog/3d-carving-tool/"/>
+<id>https://kaelstrom.com/blog/3d-carving-tool/</id>
+<published>2012-12-03T05:36:11Z</published>
+<updated>2012-12-03T05:36:11Z</updated>
+<content type="html">&lt;p&gt;&lt;img src=&quot;https://kaelstrom.com/images/3.png&quot; alt=&quot;A cubic grid of colored spheres with sections carved away&quot; width=&quot;506&quot; height=&quot;511&quot; loading=&quot;lazy&quot;&gt;&lt;br&gt;
+So I worked more on getting my latest graphics project to a working state, and this is a snapshot of where it stands. It is a simple sculpting tool, where you start with a cubic grid and can click to cut away sections at a time.&lt;/p&gt;
+&lt;p&gt;A neat little hack was that all the spheres’ colors are generated based on location in such a way that they are unique, so when the user clicks I can grab the color under the cursor and use it as a reverse lookup to get the index of the 3D point clicked on.&lt;/p&gt;
+&lt;p&gt;Code is on &lt;a href=&quot;https://github.com/kaelstrom/3d-carve-modeller&quot;&gt;github&lt;/a&gt; (be warned it’s rather rough)&lt;/p&gt;
+</content>
+</entry>
+<entry>
+<title>Volumetric Grid with Python and OpenGL</title>
+<link href="https://kaelstrom.com/blog/volumetric-grid-with-python-and-opengl/"/>
+<id>https://kaelstrom.com/blog/volumetric-grid-with-python-and-opengl/</id>
+<published>2012-10-30T05:24:25Z</published>
+<updated>2012-10-30T05:24:25Z</updated>
+<content type="html">&lt;p&gt;Heavily taken from &lt;a href=&quot;https://sites.google.com/site/dlampetest/python/vectorized-particle-system-and-geometry-shaders&quot;&gt;dlampetest&lt;/a&gt;, the start of a beautiful relationship between me and thousands of dots.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://kaelstrom.com/images/2.png&quot; alt=&quot;Thousands of points arranged in a three-dimensional OpenGL grid&quot; width=&quot;1287&quot; height=&quot;746&quot; loading=&quot;lazy&quot;&gt;&lt;/p&gt;
+&lt;!-- more --&gt;
+&lt;pre&gt;&lt;code class=&quot;language-python&quot;&gt;&lt;span class=&quot;hljs-keyword&quot;&gt;from&lt;/span&gt; OpenGL.GL &lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; *
+&lt;span class=&quot;hljs-keyword&quot;&gt;from&lt;/span&gt; OpenGL.GLU &lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; *
+&lt;span class=&quot;hljs-keyword&quot;&gt;from&lt;/span&gt; OpenGL.GLUT &lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; *
+&lt;span class=&quot;hljs-keyword&quot;&gt;from&lt;/span&gt; OpenGL &lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; GL &lt;span class=&quot;hljs-keyword&quot;&gt;as&lt;/span&gt; gl
+&lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; random
+&lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; time
+&lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; numpy
+&lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; math
+
+&lt;span class=&quot;hljs-comment&quot;&gt;#These three defines exist in OpenGL.GL, but does not correspond to those used here&lt;/span&gt;
+GL_GEOMETRY_SHADER_EXT       = &lt;span class=&quot;hljs-number&quot;&gt;0x8DD9&lt;/span&gt;
+GL_GEOMETRY_INPUT_TYPE_EXT   = &lt;span class=&quot;hljs-number&quot;&gt;0x8DDB&lt;/span&gt;
+GL_GEOMETRY_OUTPUT_TYPE_EXT  = &lt;span class=&quot;hljs-number&quot;&gt;0x8DDC&lt;/span&gt;
+GL_GEOMETRY_VERTICES_OUT_EXT = &lt;span class=&quot;hljs-number&quot;&gt;0x8DDA&lt;/span&gt;
+
+
+&lt;span class=&quot;hljs-comment&quot;&gt;# Define the missing glProgramParameteri method&lt;/span&gt;
+_glProgramParameteri = &lt;span class=&quot;hljs-literal&quot;&gt;None&lt;/span&gt;
+&lt;span class=&quot;hljs-keyword&quot;&gt;def&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;glProgramParameteri&lt;/span&gt;(&lt;span class=&quot;hljs-params&quot;&gt; program, pname, value  &lt;/span&gt;):
+    &lt;span class=&quot;hljs-keyword&quot;&gt;global&lt;/span&gt; _glProgramParameteri
+    &lt;span class=&quot;hljs-keyword&quot;&gt;if&lt;/span&gt; &lt;span class=&quot;hljs-keyword&quot;&gt;not&lt;/span&gt; _glProgramParameteri:
+        &lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; ctypes
+        &lt;span class=&quot;hljs-comment&quot;&gt;# Open the opengl32.dll&lt;/span&gt;
+        gldll = ctypes.&lt;span class=&quot;hljs-property&quot;&gt;windll&lt;/span&gt;.&lt;span class=&quot;hljs-property&quot;&gt;opengl32&lt;/span&gt;
+        &lt;span class=&quot;hljs-comment&quot;&gt;# define a function pointer prototype of *(GLuint program, GLenum pname, GLint value)&lt;/span&gt;
+        prototype = ctypes.&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;WINFUNCTYPE&lt;/span&gt;( ctypes.&lt;span class=&quot;hljs-property&quot;&gt;c_int&lt;/span&gt;, ctypes.&lt;span class=&quot;hljs-property&quot;&gt;c_uint&lt;/span&gt;, ctypes.&lt;span class=&quot;hljs-property&quot;&gt;c_uint&lt;/span&gt;, ctypes.&lt;span class=&quot;hljs-property&quot;&gt;c_int&lt;/span&gt; )
+        &lt;span class=&quot;hljs-comment&quot;&gt;# Get the win gl func adress&lt;/span&gt;
+        fptr = gldll.&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;wglGetProcAddress&lt;/span&gt;( &lt;span class=&quot;hljs-string&quot;&gt;&amp;#x27;glProgramParameteriEXT&amp;#x27;&lt;/span&gt; )
+        &lt;span class=&quot;hljs-keyword&quot;&gt;if&lt;/span&gt; fptr==&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;:
+            &lt;span class=&quot;hljs-keyword&quot;&gt;raise&lt;/span&gt; Exception( &lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;wglGetProcAddress(&amp;#x27;glProgramParameteriEXT&amp;#x27;) &#92;
+                         returned a zero adress, which will result in a nullpointer error if used.&amp;quot;&lt;/span&gt;)
+        _glProgramParameteri = prototype( fptr )
+    _glProgramParameteri( program, pname, value )
+
+&lt;span class=&quot;hljs-comment&quot;&gt;# Define the missing glCreateShaderObject method&lt;/span&gt;
+_glCreateShaderObject = &lt;span class=&quot;hljs-literal&quot;&gt;None&lt;/span&gt;
+&lt;span class=&quot;hljs-keyword&quot;&gt;def&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;glCreateShaderObject&lt;/span&gt;(&lt;span class=&quot;hljs-params&quot;&gt; shadertype &lt;/span&gt;):
+    &lt;span class=&quot;hljs-keyword&quot;&gt;global&lt;/span&gt; _glCreateShaderObject
+    &lt;span class=&quot;hljs-keyword&quot;&gt;if&lt;/span&gt; &lt;span class=&quot;hljs-keyword&quot;&gt;not&lt;/span&gt; _glCreateShaderObject:
+        &lt;span class=&quot;hljs-keyword&quot;&gt;import&lt;/span&gt; ctypes
+        &lt;span class=&quot;hljs-comment&quot;&gt;# Open the opengl32.dll&lt;/span&gt;
+        gldll = ctypes.&lt;span class=&quot;hljs-property&quot;&gt;windll&lt;/span&gt;.&lt;span class=&quot;hljs-property&quot;&gt;opengl32&lt;/span&gt;
+        &lt;span class=&quot;hljs-comment&quot;&gt;# define a function pointer prototype of *(GLuint program, GLenum pname, GLint value)&lt;/span&gt;
+        prototype = ctypes.&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;WINFUNCTYPE&lt;/span&gt;( ctypes.&lt;span class=&quot;hljs-property&quot;&gt;c_int&lt;/span&gt;, ctypes.&lt;span class=&quot;hljs-property&quot;&gt;c_uint&lt;/span&gt; )
+        &lt;span class=&quot;hljs-comment&quot;&gt;# Get the win gl func adress&lt;/span&gt;
+        fptr = gldll.&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;wglGetProcAddress&lt;/span&gt;( &lt;span class=&quot;hljs-string&quot;&gt;&amp;#x27;glCreateShaderObjectARB&amp;#x27;&lt;/span&gt; )
+        &lt;span class=&quot;hljs-keyword&quot;&gt;if&lt;/span&gt; fptr==&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;:
+            &lt;span class=&quot;hljs-keyword&quot;&gt;raise&lt;/span&gt; Exception( &lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;wglGetProcAddress(&amp;#x27;glCreateShaderObjectARB&amp;#x27;) &#92;
+                          returned a zero adress, which will result in a nullpointer error if used.&amp;quot;&lt;/span&gt;)
+        _glCreateShaderObject = prototype( fptr )
+    &lt;span class=&quot;hljs-keyword&quot;&gt;return&lt;/span&gt; _glCreateShaderObject( shadertype )
+
+vert = &lt;span class=&quot;hljs-string&quot;&gt;&amp;#x27;&amp;#x27;&amp;#x27;
+void main(){
+    gl_FrontColor = gl_Color;
+    gl_Position = ftransform();
+}
+&amp;#x27;&amp;#x27;&amp;#x27;&lt;/span&gt;
+
+geom = &lt;span class=&quot;hljs-string&quot;&gt;&amp;#x27;&amp;#x27;&amp;#x27;#version 120 
+#extension GL_EXT_geometry_shader4 : enable 
+const float radius = 0.05;
+varying out vec2 coord;
+
+void main() 
+{
+  gl_FrontColor = gl_FrontColorIn[0];
+
+  coord = vec2( -1,-1 );
+  gl_Position = (gl_PositionIn[0] + gl_ProjectionMatrix * vec4(-radius,-radius,0,0) );
+  EmitVertex();
+  coord = vec2( -1,1 );
+  gl_Position = (gl_PositionIn[0] + gl_ProjectionMatrix * vec4(-radius,radius, 0,0) );
+  EmitVertex();
+  coord = vec2( 1,-1 );
+  gl_Position = (gl_PositionIn[0] + gl_ProjectionMatrix * vec4( radius,-radius, 0,0) );
+  EmitVertex();
+  coord = vec2( 1,1 );
+  gl_Position = (gl_PositionIn[0] + gl_ProjectionMatrix * vec4( radius,radius, 0,0) );
+  EmitVertex();  
+  EndPrimitive();
+}
+&amp;#x27;&amp;#x27;&amp;#x27;&lt;/span&gt;
+frag = &lt;span class=&quot;hljs-string&quot;&gt;&amp;#x27;&amp;#x27;&amp;#x27;
+in vec2 coord;
+void main(){
+    vec4 color = gl_Color;
+    color.a = 1.0-length( coord );
+    if (color.a&amp;lt;0.0) discard;
+
+    // A VERY FAKE &amp;quot;lighting&amp;quot; model
+    float d = dot( normalize(vec3(coord,1.0)), vec3( 0.19, 0.19, 0.96225 ) );
+    color.rgb *= d*d;
+    // end &amp;quot;lighting&amp;quot;
+    
+    gl_FragColor = color;
+}
+&amp;#x27;&amp;#x27;&amp;#x27;&lt;/span&gt;
+
+theta = &lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;
+delta = &lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;
+cube_length = &lt;span class=&quot;hljs-number&quot;&gt;50&lt;/span&gt;
+
+&lt;span class=&quot;hljs-keyword&quot;&gt;def&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;my_idle&lt;/span&gt;( ):
+    &lt;span class=&quot;hljs-keyword&quot;&gt;global&lt;/span&gt; theta
+    &lt;span class=&quot;hljs-keyword&quot;&gt;global&lt;/span&gt; delta 
+    t = time.&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;clock&lt;/span&gt;()
+    passed = t-delta
+    theta += passed
+    delta = t
+    &lt;span class=&quot;hljs-keyword&quot;&gt;global&lt;/span&gt; POINTS
+    &lt;span class=&quot;hljs-comment&quot;&gt;#POINTS+=.1*(.5-numpy.random.random( cube_length**3*3 ).reshape( (-1,3) ))&lt;/span&gt;
+    glutPostRedisplay()
+
+shader_program = &lt;span class=&quot;hljs-literal&quot;&gt;None&lt;/span&gt;
+&lt;span class=&quot;hljs-keyword&quot;&gt;def&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;define_shader&lt;/span&gt;():
+    &lt;span class=&quot;hljs-keyword&quot;&gt;global&lt;/span&gt; shader_program
+    shader_program = gl.&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;glCreateProgram&lt;/span&gt;()   
+    glProgramParameteri(shader_program, GL_GEOMETRY_INPUT_TYPE_EXT, gl.&lt;span class=&quot;hljs-property&quot;&gt;GL_POINTS&lt;/span&gt; )
+    glProgramParameteri(shader_program, GL_GEOMETRY_OUTPUT_TYPE_EXT, gl.&lt;span class=&quot;hljs-property&quot;&gt;GL_TRIANGLE_STRIP&lt;/span&gt; )
+    glProgramParameteri(shader_program, GL_GEOMETRY_VERTICES_OUT_EXT, &lt;span class=&quot;hljs-number&quot;&gt;4&lt;/span&gt; )
+
+    vobj = glCreateShaderObject( GL_VERTEX_SHADER )
+    glShaderSource( vobj, vert )
+    glCompileShader( vobj )
+    &lt;span class=&quot;hljs-built_in&quot;&gt;print&lt;/span&gt; glGetShaderInfoLog(vobj)
+    glAttachShader( shader_program, vobj )
+    
+    gobj = glCreateShaderObject( GL_GEOMETRY_SHADER_EXT )
+    glShaderSource( gobj, geom)    
+    glCompileShader( gobj )
+    &lt;span class=&quot;hljs-built_in&quot;&gt;print&lt;/span&gt; glGetShaderInfoLog(gobj)
+    glAttachShader( shader_program, gobj )
+
+    fobj = glCreateShaderObject( GL_FRAGMENT_SHADER )
+    glShaderSource( fobj, frag)    
+    glCompileShader( fobj )
+    &lt;span class=&quot;hljs-built_in&quot;&gt;print&lt;/span&gt; glGetShaderInfoLog(fobj)
+    glAttachShader( shader_program, fobj )
+    
+    glLinkProgram( shader_program )
+    &lt;span class=&quot;hljs-built_in&quot;&gt;print&lt;/span&gt; glGetProgramInfoLog(shader_program)
+
+
+&lt;span class=&quot;hljs-keyword&quot;&gt;def&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;reshape&lt;/span&gt;(&lt;span class=&quot;hljs-params&quot;&gt; width, height &lt;/span&gt;):
+   glViewport(&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;, &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;, width, height);
+   glMatrixMode(GL_PROJECTION);
+   glLoadIdentity();
+   gluPerspective(&lt;span class=&quot;hljs-number&quot;&gt;65.0&lt;/span&gt;, width / &lt;span class=&quot;hljs-built_in&quot;&gt;float&lt;/span&gt;(height), &lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;, &lt;span class=&quot;hljs-number&quot;&gt;1000&lt;/span&gt; );
+   glMatrixMode(GL_MODELVIEW);
+
+POINTS = &lt;span class=&quot;hljs-literal&quot;&gt;None&lt;/span&gt;
+COLORS = &lt;span class=&quot;hljs-literal&quot;&gt;None&lt;/span&gt;
+&lt;span class=&quot;hljs-keyword&quot;&gt;def&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;display&lt;/span&gt;( ):   
+   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT )  
+   glLoadIdentity()   
+   gluLookAt( &lt;span class=&quot;hljs-number&quot;&gt;60.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;60.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;25.0&lt;/span&gt;,
+              &lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;,
+              &lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;1.0&lt;/span&gt; )
+  
+
+   glRotate( theta*&lt;span class=&quot;hljs-number&quot;&gt;15.0&lt;/span&gt;, &lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;0.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;1.0&lt;/span&gt; )
+   glTranslatef( &lt;span class=&quot;hljs-number&quot;&gt;25.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;25.0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt; )
+   
+   &lt;span class=&quot;hljs-comment&quot;&gt;#glEnable( GL_BLEND )&lt;/span&gt;
+   glBlendFunc( GL_SRC_ALPHA, GL_ONE )
+   glUseProgram( shader_program )
+   glEnableClientState( GL_COLOR_ARRAY )
+   glEnableClientState( GL_VERTEX_ARRAY )
+   glColorPointer( &lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt;,GL_FLOAT,&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;,COLORS )
+   glVertexPointer(&lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt;,GL_FLOAT,&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;,POINTS )
+   glDrawArrays( &lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;, &lt;span class=&quot;hljs-built_in&quot;&gt;len&lt;/span&gt;( POINTS ) )
+  
+   glutSwapBuffers()
+
+
+&lt;span class=&quot;hljs-keyword&quot;&gt;def&lt;/span&gt; &lt;span class=&quot;hljs-title function_&quot;&gt;init&lt;/span&gt;():
+    glutInit(sys.&lt;span class=&quot;hljs-property&quot;&gt;argv&lt;/span&gt;)
+    glutInitDisplayMode(GLUT_RGB | GLUT_DEPTH | GLUT_DOUBLE )
+    glutInitWindowSize(&lt;span class=&quot;hljs-number&quot;&gt;1280&lt;/span&gt;, &lt;span class=&quot;hljs-number&quot;&gt;720&lt;/span&gt;)
+    &lt;span class=&quot;hljs-comment&quot;&gt;# Open a window&lt;/span&gt;
+    glutCreateWindow(&lt;span class=&quot;hljs-string&quot;&gt;&amp;quot;Glut test window&amp;quot;&lt;/span&gt;)
+    
+    glutReshapeFunc( reshape )
+    glutDisplayFunc( display )
+    glutIdleFunc( my_idle )
+    glEnable( GL_DEPTH_TEST )
+    glClearColor( &lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt; )
+
+    define_shader()
+
+
+    &lt;span class=&quot;hljs-keyword&quot;&gt;global&lt;/span&gt; POINTS
+    &lt;span class=&quot;hljs-keyword&quot;&gt;global&lt;/span&gt; COLORS
+    COLORS =numpy.&lt;span class=&quot;hljs-property&quot;&gt;random&lt;/span&gt;.&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;random&lt;/span&gt;( cube_length**&lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt;*&lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt; ).&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;reshape&lt;/span&gt;( (-&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt;) )
+    POINTS = &lt;span class=&quot;hljs-number&quot;&gt;100&lt;/span&gt;*numpy.&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;ones&lt;/span&gt;( cube_length**&lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt;*&lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt; ).&lt;span class=&quot;hljs-title function_ invoke__&quot;&gt;reshape&lt;/span&gt;( (-&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;,&lt;span class=&quot;hljs-number&quot;&gt;3&lt;/span&gt;) )  
+    
+    c=&lt;span class=&quot;hljs-number&quot;&gt;0&lt;/span&gt;
+    &lt;span class=&quot;hljs-keyword&quot;&gt;for&lt;/span&gt; i &lt;span class=&quot;hljs-keyword&quot;&gt;in&lt;/span&gt; &lt;span class=&quot;hljs-built_in&quot;&gt;range&lt;/span&gt;(cube_length):
+        &lt;span class=&quot;hljs-keyword&quot;&gt;for&lt;/span&gt; j &lt;span class=&quot;hljs-keyword&quot;&gt;in&lt;/span&gt; &lt;span class=&quot;hljs-built_in&quot;&gt;range&lt;/span&gt;(cube_length):
+            &lt;span class=&quot;hljs-keyword&quot;&gt;for&lt;/span&gt; k &lt;span class=&quot;hljs-keyword&quot;&gt;in&lt;/span&gt; &lt;span class=&quot;hljs-built_in&quot;&gt;range&lt;/span&gt;(cube_length):
+                POINTS[i*cube_length**&lt;span class=&quot;hljs-number&quot;&gt;2&lt;/span&gt;+j*cube_length+k] = [i+i*j,j+j*k,k+k*i]
+                c+=&lt;span class=&quot;hljs-number&quot;&gt;1&lt;/span&gt;
+                
+    POINTS*=&lt;span class=&quot;hljs-number&quot;&gt;.02&lt;/span&gt;
+     
+    glutMainLoop();
+
+init()
+&lt;/code&gt;&lt;/pre&gt;
+</content>
+</entry>
+</feed>

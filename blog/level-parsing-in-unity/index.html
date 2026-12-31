@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en-us">
+
+<head>
+  <meta charset="utf-8">
+  <link rel="preload" href="/fonts/roboto-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/roboto-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pt-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+  
+  
+  <title>Level Parsing in Unity | Kyle Johnsen</title>
+  <meta name="description" content="Turning a plain-text map into a Unity level with walls, a player and laser turrets.">
+  <meta property="og:title" content="Level Parsing in Unity | Kyle Johnsen">
+  <meta property="og:description" content="Turning a plain-text map into a Unity level with walls, a player and laser turrets.">
+  <meta property="og:url" content="https://kaelstrom.com/blog/level-parsing-in-unity/">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="https://kaelstrom.com/images/11.png">
+  <meta name="twitter:card" content="summary_large_image">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="alternate" type="application/atom+xml" title="Atom feed" href="/atom.xml">
+  <link rel="alternate" type="application/rss+xml" title="RSS feed" href="/rss.xml">
+  <link rel="canonical" href="https://kaelstrom.com/blog/level-parsing-in-unity/">
+
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a rel="home" href="/">Kyle Johnsen</a>
+      <p>Programming and Games</p>
+    </div>
+  </header>
+
+  <nav class="menu" aria-label="Main">
+    <div class="wrap">
+      <a href="/" aria-current="location">Blog</a>
+      <a href="/about/">About</a>
+      <a class="mobile-search" href="/search/">Search</a>
+    </div>
+  </nav>
+
+  <div class="wrap columns">
+    <main id="main">
+      
+        
+        
+
+<article class="card">
+  <h1>Level Parsing in Unity</h1>
+  <p class="meta">
+    
+    <time datetime="2013-06-01T20:26:03Z">June 1, 2013</time>
+    
+    
+  </p>
+  
+  <div class="prose">
+    
+      <p><img src="/images/11.png" alt="Unity level geometry generated from the text map, with walls and turrets" width="631" height="509" loading="lazy"><br>
+Made a rudimentary level parser in unity over the past couple hours.</p>
+<!-- more -->
+<p>It takes in this text file:</p>
+<pre><code>@ prefab Agents/Player
+b prefab Walls/Boundary
+w prefab Walls/DefaultWall
+L prefab Agents/LaserTurret
+
+% Floor 1
+bbbbbbbbbbbbbbbbbbbbbbbbb
+bwwwwwwwwwwwwwwwwwwwwwwwb
+bw w   w    Lw         wb
+bw w   w     w         wb
+bw w   w     w         wb
+bw w             wwwwwwwb
+bw    wwwww   wwww     wb
+bw    w   w   w  w ww  wb
+bw        w   w       Lwb
+bwwwwww   w @ w  wwwwwwwb
+bw                     wb
+bw                     wb
+bwwwwwwww        wwwwwwwb
+bw                     wb
+bw                     wb
+bw                     wb
+bw         L    L      wb
+bw                     wb
+bw L                   wb
+bwwwwwwwwwwwwwwwwwwwwwwwb
+bbbbbbbbbbbbbbbbbbbbbbbbb
+
+% Floor 2
+bbbbbbbbbbbbbbbbbbbbbbbbb
+b                       b
+b                       b
+b                       b
+b                       b
+b                       b
+b                       b
+b                       b
+b                       b
+bwwwwwwwww              b
+b                       b
+b                       b
+b                       b
+b         L             b
+b          L            b
+b           L           b
+b            L          b
+b             L         b
+b              L        b
+b               L       b
+bbbbbbbbbbbbbbbbbbbbbbbbb
+</code></pre>
+<p>And generates the geometry above.<br>
+Here’s the function that does it:</p>
+<pre><code class="language-javascript"><span class="hljs-keyword">var</span> level : <span class="hljs-title class_">TextAsset</span> = <span class="hljs-literal">null</span>;
+<span class="hljs-keyword">var</span> symbols = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Array</span>();
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">ParseFile</span>(<span class="hljs-params"></span>)
+{
+	<span class="hljs-keyword">var</span> pos : <span class="hljs-title class_">Vector3</span>;
+	<span class="hljs-keyword">var</span> x = <span class="hljs-number">0</span>;
+	<span class="hljs-keyword">var</span> z = <span class="hljs-number">0</span>;
+	<span class="hljs-keyword">var</span> levelstring = level.<span class="hljs-property">text</span>;
+	
+	<span class="hljs-keyword">var</span> leveldata = levelstring.<span class="hljs-title class_">Split</span>(<span class="hljs-string">&quot;%&quot;</span>[<span class="hljs-number">0</span>]);
+	
+	<span class="hljs-keyword">var</span> symbolstrings = leveldata[<span class="hljs-number">0</span>].<span class="hljs-title class_">Split</span>(<span class="hljs-string">&quot;\n&quot;</span>[<span class="hljs-number">0</span>]);
+	
+	<span class="hljs-keyword">for</span>(<span class="hljs-keyword">var</span> symbolstring : <span class="hljs-title class_">String</span> <span class="hljs-keyword">in</span> symbolstrings)
+	{
+		<span class="hljs-keyword">var</span> symboldata = symbolstring.<span class="hljs-title class_">Split</span>(<span class="hljs-string">&quot; &quot;</span>[<span class="hljs-number">0</span>]);
+		<span class="hljs-keyword">if</span>(symboldata.<span class="hljs-property">Length</span> == <span class="hljs-number">3</span> &amp;&amp; symboldata[<span class="hljs-number">1</span>] == <span class="hljs-string">&quot;prefab&quot;</span>)
+		{
+			symbols.<span class="hljs-title class_">Add</span>(symboldata[<span class="hljs-number">0</span>]);
+			symbols.<span class="hljs-title class_">Add</span>(<span class="hljs-title class_">Resources</span>.<span class="hljs-title class_">Load</span>(<span class="hljs-string">&quot;Prefabs/&quot;</span> + symboldata[<span class="hljs-number">2</span>]));
+		}
+	}
+	<span class="hljs-title class_">Debug</span>.<span class="hljs-title class_">Log</span>(symbols);
+	
+	<span class="hljs-keyword">for</span>(<span class="hljs-keyword">var</span> i = <span class="hljs-number">1</span>; i &lt; leveldata.<span class="hljs-property">length</span>; i++)
+	{
+		<span class="hljs-keyword">var</span> lines = leveldata[i].<span class="hljs-title class_">Split</span>(<span class="hljs-string">&quot;\n&quot;</span>[<span class="hljs-number">0</span>]);
+		z = <span class="hljs-number">0</span>;
+		<span class="hljs-keyword">for</span>(<span class="hljs-keyword">var</span> line <span class="hljs-keyword">in</span> lines)
+		{
+			line = line.<span class="hljs-title class_">TrimEnd</span>();
+			<span class="hljs-keyword">if</span>(line.<span class="hljs-property">Length</span> == <span class="hljs-number">0</span> || line[<span class="hljs-number">0</span>] == <span class="hljs-string">&quot;%&quot;</span>[<span class="hljs-number">0</span>])
+			{
+				<span class="hljs-keyword">break</span>;
+			}
+			x = <span class="hljs-number">0</span>;
+			<span class="hljs-keyword">for</span>(<span class="hljs-keyword">var</span> c <span class="hljs-keyword">in</span> line)
+			{
+	            pos = <span class="hljs-title class_">Vector3</span> (x, -<span class="hljs-number">1</span>+i*<span class="hljs-number">20</span>, z);
+	            <span class="hljs-title class_">Instantiate</span>(<span class="hljs-title class_">Resources</span>.<span class="hljs-title class_">Load</span>(<span class="hljs-string">&quot;Prefabs/Floors/DefaultFloor&quot;</span>), pos, <span class="hljs-title class_">Quaternion</span>.<span class="hljs-property">identity</span>);
+				<span class="hljs-keyword">for</span>(<span class="hljs-keyword">var</span> s = <span class="hljs-number">0</span>; s*<span class="hljs-number">2</span> &lt; symbols.<span class="hljs-property">length</span>; s+=<span class="hljs-number">1</span>)
+				{
+					<span class="hljs-keyword">if</span>(c == (symbols[s*<span class="hljs-number">2</span>] <span class="hljs-keyword">as</span> <span class="hljs-title class_">String</span>))
+					{
+			            pos = <span class="hljs-title class_">Vector3</span> (x, <span class="hljs-number">0</span>+i*<span class="hljs-number">20</span>, z);
+			            <span class="hljs-title class_">Instantiate</span>(symbols[s*<span class="hljs-number">2</span>+<span class="hljs-number">1</span>], pos, <span class="hljs-title class_">Quaternion</span>.<span class="hljs-property">identity</span>);
+		            }
+		        }
+				x += <span class="hljs-number">1</span>;
+			}
+			z -= <span class="hljs-number">1</span>;
+		}
+	}	
+}
+</code></pre>
+
+    
+  </div>
+</article>
+
+
+
+
+<nav class="pager" aria-label="Browse posts">
+  
+  <div>
+    <a href="/blog/flash-mobster-gamefest-2012/">&larr; Flash Mobster - GameFest 2012</a>
+    <time datetime="2013-06-24T20:55:20Z">June 24, 2013</time>
+  </div>
+  
+  
+  <div class="older">
+    <a href="/blog/beating-10000000-the-easy-way/">Beating 10,000,000 the Easy Way &rarr;</a>
+    <time datetime="2013-04-05T00:25:44Z">April 4, 2013</time>
+  </div>
+  
+</nav>
+
+
+
+      
+    </main>
+    <aside>
+      <section class="card">
+        <form role="search" action="/search/">
+  <label for="query">Search</label>
+  <div><input id="query" type="search" name="q" required><button>Go</button></div>
+</form>
+
+        <h2>Links</h2>
+        <ul>
+          <li><a href="mailto:kaelstrom@gmail.com">kaelstrom@gmail.com</a></li><li><a href="https://github.com/kaelstrom">GitHub</a></li><li><a href="https://www.linkedin.com/in/kyle-johnsen-9646ba46/">LinkedIn</a></li>
+        </ul>
+        <p class="feeds"><a href="/rss.xml">RSS</a> / <a href="/atom.xml">Atom</a></p>
+      </section>
+      <section class="card" id="history" tabindex="-1">
+        <h2>History</h2>
+        
+        
+        <details>
+          <summary>2026</summary>
+          <ul>
+            
+            <li><a href="/blog/reviving-the-site/">Reviving the Site</a></li>
+            
+          </ul>
+        </details>
+        
+        <details open>
+          <summary>2013</summary>
+          <ul>
+            
+            <li><a href="/blog/flash-mobster-gamefest-2012/">Flash Mobster - GameFest 2012</a></li>
+            
+            <li><a href="/blog/level-parsing-in-unity/" aria-current="page">Level Parsing in Unity</a></li>
+            
+            <li><a href="/blog/beating-10000000-the-easy-way/">Beating 10,000,000 the Easy Way</a></li>
+            
+            <li><a href="/blog/hex-regions/">Hex Regions</a></li>
+            
+            <li><a href="/blog/deformed-hex-grid/">Deformed Hex Grid</a></li>
+            
+            <li><a href="/blog/learning-digital-painting/">Learning Digital Painting</a></li>
+            
+            <li><a href="/blog/up-down-vote-funneling/">Up/Down Vote Funneling</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2012</summary>
+          <ul>
+            
+            <li><a href="/blog/3d-carving-tool/">3D Carving Tool</a></li>
+            
+            <li><a href="/blog/volumetric-grid-with-python-and-opengl/">Volumetric Grid with Python and OpenGL</a></li>
+            
+            <li><a href="/blog/outlining-a-narrative/">Outlining a Narrative</a></li>
+            
+            <li><a href="/blog/my-own-hacking-minigame/">My own hacking minigame</a></li>
+            
+            <li><a href="/blog/new-site/">New Site</a></li>
+            
+            <li><a href="/blog/tactical-waypoint-generator/">Tactical Waypoint Generator</a></li>
+            
+            <li><a href="/blog/pygame-particle-system/">Pygame Particle System</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2011</summary>
+          <ul>
+            
+            <li><a href="/blog/input-mappings/">Input Mappings</a></li>
+            
+            <li><a href="/blog/veneficus/">Veneficus</a></li>
+            
+            <li><a href="/blog/glorious-cave-raid/">Glorious Cave Raid</a></li>
+            
+            <li><a href="/blog/fungsurrection/">Fungsurrection</a></li>
+            
+          </ul>
+        </details>
+        
+        <details>
+          <summary>2010</summary>
+          <ul>
+            
+            <li><a href="/blog/potential-field-demo/">Potential Field Demo</a></li>
+            
+            <li><a href="/blog/fiducia/">Fiducia</a></li>
+            
+            <li><a href="/blog/hueshift/">HueShift</a></li>
+            
+          </ul>
+        </details>
+        
+      </section>
+    </aside>
+  </div>
+  <footer class="wrap">
+    <span>&copy; 2026 Kyle Johnsen</span>
+    <a href="#top">Back to top &uarr;</a>
+  </footer>
+  
+  <!-- Cloudflare Web Analytics -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "918a27d489884f70823fdec1be1d0008"}'></script>
+  <!-- End Cloudflare Web Analytics -->
+  
+
+</body>
+</html>
