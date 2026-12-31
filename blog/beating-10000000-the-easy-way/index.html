@@ -3,8 +3,8 @@
 
 <head>
   <meta charset="utf-8">
-  <link rel="preload" href="/fonts/roboto-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/roboto-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/roboto-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/pt-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/pt-serif-latin-400-italic.woff2" as="font" type="font/woff2" crossorigin>
   
   
@@ -60,7 +60,7 @@
   
   <div class="prose">
     
-      <p><img src="/images/8.png" alt="The tile-matching game board in 10,000,000" width="590" height="442" loading="lazy"></p>
+      <p><img src="/images/8.png" alt="The tile-matching game board in 10,000,000" width="590" height="442" loading="lazy" srcset="/images/responsive/8.png-384.webp 384w, /images/responsive/8.png-590.webp 590w" sizes="auto, (max-width: 48rem) calc(92vw - 34px), min(70vw, 950px)"></p>
 <p>I’ve had 10,000,000 for awhile, it’s a pretty fun Match 3 / PuzzleQuest sort of game that I enjoyed for a few hours before getting extremely tired of the rate of progression. It felt like a free to play curve where it starts easy but slopes up until you break down and spend a dollar to unlock the next whizbang. A couple nights ago I decided to cheat the grind by making a bot to play and beat the game.</p>
 <!-- more -->
 <p>I ended up going with Java’s Robot class since it seemed rather quick to implement for this simple 2D game. I also used JNA to locate the position of the game window. From there I merged progress with Grant Kurtz, who had similar ideas about having 10,000,000 become a neat screensaver. Since the game has a fixed resolution, the code simply used a series of constants for tile and button location. The type of tile is determined by doing a fuzzy color comparison and that tile information is supposed to be used for making an intelligent decision for the next move. However, the logic was a bit bugged and the bot would be caught in a loop making an illegal move. Just to see it in action, I tried a brute force solution. In the 8*7 grid, each row has 7 possible shifts and each column has 6 possible shifts, making for 98 unique possible moves at any time. I made a for loop covering these actions and surprisingly it was very good at the game. Good enough that I left it running over night to accumulate resources for upgrades, spent them all to get full upgrades the next morning, and left it running for another hour or so before it beat the game.</p>
